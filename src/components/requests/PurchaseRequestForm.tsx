@@ -171,6 +171,10 @@ type Props = {
   canChooseTeam?: boolean;
   mode?: "create" | "edit";
   ticketId?: string;
+  /** Editing a rejected request: saving also re-submits it for approval. */
+  resubmit?: boolean;
+  /** Why the request was rejected, shown above the form while correcting it. */
+  rejectionNote?: { remarks: string; by: string };
   initialValues?: Partial<{
     title: string;
     description: string;
@@ -221,6 +225,8 @@ export function PurchaseRequestForm({
   canChooseTeam = false,
   mode = "create",
   ticketId,
+  resubmit = false,
+  rejectionNote,
   initialValues,
 }: Props) {
   const router = useRouter();
@@ -497,7 +503,9 @@ export function PurchaseRequestForm({
       const res = await fetch(mode === "edit" && ticketId ? `/api/requests/${ticketId}` : "/api/requests", {
         method: mode === "edit" ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "edit" ? { action: "update_draft", ...payload } : payload),
+        body: JSON.stringify(
+          mode === "edit" ? { action: "update_draft", ...payload, resubmit: resubmit || undefined } : payload
+        ),
       });
       if (!res.ok) {
         const errorPayload = (await res.json().catch(() => null)) as
@@ -556,9 +564,26 @@ export function PurchaseRequestForm({
 
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          {mode === "edit" ? "Edit draft request" : "Please fill the details to raise a new Request"}
+          {mode === "edit"
+            ? resubmit
+              ? "Edit and re-submit rejected request"
+              : "Edit draft request"
+            : "Please fill the details to raise a new Request"}
         </h1>
+        {resubmit && (
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Update the details below. Saving sends the request back to the first approval stage.
+          </p>
+        )}
       </div>
+      {rejectionNote && (
+        <div role="note" className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-100">
+          <p className="font-semibold">
+            Rejection reason{rejectionNote.by ? ` (${rejectionNote.by})` : ""}
+          </p>
+          <p className="mt-1 whitespace-pre-wrap leading-6">{rejectionNote.remarks}</p>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Request essentials */}
@@ -1487,7 +1512,17 @@ export function PurchaseRequestForm({
             disabled={loading}
             className="btn-primary w-full sm:w-auto"
           >
-            {loading ? (mode === "edit" ? "Saving..." : "Creating...") : mode === "edit" ? "Save draft" : "Create Request"}
+            {loading
+              ? mode === "edit"
+                ? resubmit
+                  ? "Re-submitting..."
+                  : "Saving..."
+                : "Creating..."
+              : mode === "edit"
+                ? resubmit
+                  ? "Save and re-submit"
+                  : "Save draft"
+                : "Create Request"}
           </button>
           <button
             type="button"

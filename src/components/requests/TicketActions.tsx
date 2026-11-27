@@ -140,9 +140,17 @@ export function TicketActions({
   if (status === "REJECTED" && isRequester) {
     return (
       <div className="space-y-3">
-        <button type="button" onClick={() => act("reraised")} disabled={!!loading} className="btn-primary">
-          {loading === "reraised" ? "Processing..." : "Re-Raise request"}
-        </button>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Correct the request and re-submit it, or re-raise it unchanged.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/requests/${ticketId}/edit`} className="btn-primary">
+            Edit and re-submit
+          </Link>
+          <button type="button" onClick={() => act("reraised")} disabled={!!loading} className="btn-secondary">
+            {loading === "reraised" ? "Processing..." : "Re-raise without changes"}
+          </button>
+        </div>
         {canDeleteTicket && (
           <button type="button" onClick={() => void deleteTicket()} disabled={!!loading} className="btn-danger">
             {loading === "delete_draft" ? "Deleting..." : "Delete ticket"}

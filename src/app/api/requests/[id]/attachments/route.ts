@@ -7,7 +7,7 @@ import { canViewTicket } from "@/lib/tickets";
 import { canAccessTicket } from "@/lib/ticket-access";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 import { getPrimaryRole } from "@/types/db";
-import { saveTicketAttachment } from "@/lib/attachments";
+import { saveTicketAttachment, validateAttachment } from "@/lib/attachments";
 
 export async function POST(
   req: NextRequest,
@@ -53,16 +53,30 @@ export async function POST(
   const files = formData.getAll("files").filter((value): value is File => value instanceof File);
   if (files.length === 0) return NextResponse.json({ ok: true, attachments: [] });
 
-  const attachments = [];
+  // Check every file first so a rejected file gives a clear message and nothing is half-saved.
   for (const file of files) {
-    const saved = await saveTicketAttachment(ticketId, file);
-    const rows = await query<Record<string, unknown>>(
-      `INSERT INTO ticket_attachments (ticket_id, original_name, stored_name, file_path, mime_type, size_bytes, uploaded_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, original_name AS "originalName", mime_type AS "mimeType", size_bytes AS "sizeBytes", created_at AS "createdAt"`,
-      [ticketId, file.name, saved.storedName, saved.filePath, file.type || null, saved.sizeBytes, session.user.id]
-    );
-    attachments.push(rows[0]);
+    try {
+      validateAttachment(file);
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid attachment" }, { status: 400 });
+    }
+  }
+
+  const attachments = [];
+  try {
+    for (const file of files) {
+      const saved = await saveTicketAttachment(ticketId, file);
+      const rows = await query<Record<string, unknown>>(
+        `INSERT INTO ticket_attachments (ticket_id, original_name, stored_name, file_path, mime_type, size_bytes, uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, original_name AS "originalName", mime_type AS "mimeType", size_bytes AS "sizeBytes", created_at AS "createdAt"`,
+        [ticketId, file.name, saved.storedName, saved.filePath, file.type || null, saved.sizeBytes, session.user.id]
+      );
+      attachments.push(rows[0]);
+    }
+  } catch (e) {
+    console.error("[POST /api/requests/:id/attachments]", e);
+    return NextResponse.json({ error: "The file could not be saved on the server. Please contact support." }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, attachments });

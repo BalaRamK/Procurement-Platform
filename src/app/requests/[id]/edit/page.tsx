@@ -33,13 +33,16 @@ export default async function EditDraftRequestPage({ params }: { params: Promise
       t.rate, t.unit, t.estimated_po_date AS "estimatedPoDate", t.place_of_delivery AS "placeOfDelivery",
       t.quantity, t.deal_name AS "dealName", t.team_name AS "teamName", t.priority, t.status,
       t.l1_manager_id AS "l1ManagerId",
+      t.rejection_remarks AS "rejectionRemarks", t.rejected_by_name AS "rejectedByName",
       t.requester_id AS "requesterId", u.email AS "requesterEmail"
      FROM tickets t LEFT JOIN users u ON u.id = t.requester_id
      WHERE t.id = $1`,
     [id]
   );
   if (!ticket) notFound();
-  if (ticket.status !== "DRAFT") redirect(`/requests/${id}`);
+  // Drafts can be edited; rejected requests can be corrected and re-submitted.
+  if (ticket.status !== "DRAFT" && ticket.status !== "REJECTED") redirect(`/requests/${id}`);
+  const isRejected = ticket.status === "REJECTED";
 
   const activeRole = session.user.activeRole ?? getPrimaryRole(session.user.roles);
   const requesterEmail = toText(ticket.requesterEmail).trim().toLowerCase();
@@ -64,6 +67,12 @@ export default async function EditDraftRequestPage({ params }: { params: Promise
       canChooseTeam={false}
       mode="edit"
       ticketId={id}
+      resubmit={isRejected}
+      rejectionNote={
+        isRejected && toText(ticket.rejectionRemarks)
+          ? { remarks: toText(ticket.rejectionRemarks), by: toText(ticket.rejectedByName) }
+          : undefined
+      }
       initialValues={{
         title: toText(ticket.title),
         description: toText(ticket.description),

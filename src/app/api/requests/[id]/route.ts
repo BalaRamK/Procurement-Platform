@@ -249,12 +249,58 @@ export async function PATCH(
   const isRequester = isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
   const isProduction = activeRole === "PRODUCTION" || session.user.roles?.includes("PRODUCTION");
 
+  // Moves a REJECTED ticket back to the first approval stage. Shared by "reraised" (as is) and by
+  // "update_draft" with resubmit: true (edited first), which passes the team / L1 manager / title just saved.
+  const actingUser = session.user;
+  const actingEmail = session.user.email;
+  const reraiseRejectedTicket = async (opts: {
+    teamName: string;
+    l1ManagerId: string | null;
+    title: string;
+    remarks?: string;
+  }): Promise<TicketStatus> => {
+    const initialStatus: TicketStatus = "PENDING_L1_APPROVAL";
+    await query(
+      `UPDATE tickets SET status = $1,
+       urgent_reminder_due_at = CASE WHEN priority = 'URGENT' THEN now() + interval '48 hours' ELSE NULL END,
+       updated_at = now() WHERE id = $2`,
+      [initialStatus, id]
+    );
+    await logApproval({
+      ticketId: id,
+      userEmail: actingEmail,
+      userId: actingUser.id,
+      action: "reraised",
+      remarks: opts.remarks,
+    });
+    const assignees = await getAssigneesForTeam(opts.teamName as TeamName, opts.l1ManagerId);
+    const firstApprover = assignees.l1Approver;
+    if (firstApprover?.email) {
+      await logNotification({
+        ticketId: id,
+        type: "assignment",
+        recipient: firstApprover.email,
+        payload: {
+          status: initialStatus,
+          title: opts.title,
+          currentStage: "Rejected",
+          nextStage: STAGE_LABELS[initialStatus],
+          actionBy: actorName(actingUser),
+          approverPosition: "L1 Approver",
+          approverName: assigneeLabel("L1 Approver", firstApprover),
+        },
+        emailTrigger: "request_submitted_to_l1",
+      });
+    }
+    return initialStatus;
+  };
+
   if (body.action === "update_draft") {
-    if (ticket.status !== "DRAFT") {
-      return NextResponse.json({ error: "Only draft tickets can be edited" }, { status: 400 });
+    if (ticket.status !== "DRAFT" && ticket.status !== "REJECTED") {
+      return NextResponse.json({ error: "Only draft or rejected tickets can be edited" }, { status: 400 });
     }
     if (!isRequester) {
-      return NextResponse.json({ error: "Only the requester can edit this draft" }, { status: 403 });
+      return NextResponse.json({ error: "Only the requester can edit this request" }, { status: 403 });
     }
 
     const lineItems = Array.isArray(body.lineItems) ? body.lineItems as Record<string, unknown>[] : [];
@@ -379,7 +425,17 @@ export async function PATCH(
         );
       }
     });
-    return NextResponse.json({ ok: true, id, status: "DRAFT" });
+    // A rejected request can be corrected and sent back through approval in the same step.
+    if (ticket.status === "REJECTED" && body.resubmit === true) {
+      const resubmittedStatus = await reraiseRejectedTicket({
+        teamName,
+        l1ManagerId,
+        title,
+        remarks: "Details edited and re-submitted",
+      });
+      return NextResponse.json({ ok: true, id, status: resubmittedStatus });
+    }
+    return NextResponse.json({ ok: true, id, status: ticket.status });
   }
 
   if (body.action === "submit") {
@@ -425,38 +481,11 @@ export async function PATCH(
     if (!isRequester) {
       return NextResponse.json({ error: "Only the requester can re-raise this request" }, { status: 403 });
     }
-    const initialStatus: TicketStatus = "PENDING_L1_APPROVAL";
-    await query(
-      `UPDATE tickets SET status = $1,
-       urgent_reminder_due_at = CASE WHEN priority = 'URGENT' THEN now() + interval '48 hours' ELSE NULL END,
-       updated_at = now() WHERE id = $2`,
-      [initialStatus, id]
-    );
-    await logApproval({
-      ticketId: id,
-      userEmail: session.user.email,
-      userId: session.user.id,
-      action: "reraised",
+    const initialStatus = await reraiseRejectedTicket({
+      teamName: ticket.teamName,
+      l1ManagerId: ticket.l1ManagerId,
+      title: ticket.title,
     });
-    const assignees = await getAssigneesForTeam(ticket.teamName as TeamName, ticket.l1ManagerId);
-    const firstApprover = assignees.l1Approver;
-    if (firstApprover?.email) {
-      await logNotification({
-        ticketId: id,
-        type: "assignment",
-        recipient: firstApprover.email,
-        payload: {
-          status: initialStatus,
-          title: ticket.title,
-          currentStage: "Rejected",
-          nextStage: STAGE_LABELS[initialStatus],
-          actionBy: actorName(session.user),
-          approverPosition: "L1 Approver",
-          approverName: assigneeLabel("L1 Approver", firstApprover),
-        },
-        emailTrigger: "request_submitted_to_l1",
-      });
-    }
     return NextResponse.json({ ok: true, status: initialStatus });
   }
 

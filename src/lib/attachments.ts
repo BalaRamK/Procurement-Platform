@@ -22,8 +22,26 @@ const ALLOWED_MIME_TYPES = new Set([
   "message/rfc822",
 ]);
 
+// Same list the upload picker offers. Browsers often label .msg / .zip with a generic or
+// platform-specific MIME type (application/octet-stream, application/x-zip-compressed), so the
+// extension is accepted as well as the MIME type.
+const ALLOWED_EXTENSIONS = new Set([
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".png", ".jpg", ".jpeg", ".webp", ".gif",
+  ".zip", ".txt", ".csv", ".msg", ".eml",
+]);
+
+function extensionOf(filename: string) {
+  const dot = filename.lastIndexOf(".");
+  return dot >= 0 ? filename.slice(dot).toLowerCase() : "";
+}
+
 export function isAllowedAttachment(file: File) {
-  return ALLOWED_MIME_TYPES.has(file.type) || ALLOWED_MIME_PREFIXES.some((prefix) => file.type.startsWith(prefix));
+  return (
+    ALLOWED_MIME_TYPES.has(file.type) ||
+    ALLOWED_MIME_PREFIXES.some((prefix) => file.type.startsWith(prefix)) ||
+    ALLOWED_EXTENSIONS.has(extensionOf(file.name))
+  );
 }
 
 export function validateAttachment(file: File) {
