@@ -7,6 +7,7 @@ export type ApprovalAction =
   | "mark_delivered"
   | "confirm_receipt"
   | "reraised"
+  | "l1_skipped"
   | "request_alternate_quote"
   | "submit_alternate_quote"
   | "cancel_alternate_quote";

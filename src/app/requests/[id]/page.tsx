@@ -123,7 +123,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
      t.place_of_delivery AS "placeOfDelivery", t.quantity, t.deal_name AS "dealName", t.bom_id AS "bomId", t.product_id AS "productId",
      t.project_customer AS "projectCustomer", t.created_at AS "createdAt", t.delivered_at AS "deliveredAt", t.updated_at AS "updatedAt",
      u.id AS "rId", u.email AS "rEmail", u.name AS "rName",
-     lm.name AS "l1ManagerName", lm.email AS "l1ManagerEmail"
+     lm.name AS "l1ManagerName", lm.email AS "l1ManagerEmail",
+     (SELECT a.action FROM approval_logs a WHERE a.ticket_id = t.id AND a.action IN ('l1_skipped', 'reraised')
+        ORDER BY a.created_at DESC LIMIT 1) = 'l1_skipped' AS "l1Skipped"
      FROM tickets t
      LEFT JOIN users u ON t.requester_id = u.id
      LEFT JOIN users lm ON t.l1_manager_id = lm.id
@@ -179,6 +181,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     l1ManagerId?: string;
     l1ManagerName?: string;
     l1ManagerEmail?: string;
+    l1Skipped?: boolean | null;
     alternateQuoteState?: string | null;
     alternateQuoteRemarks?: string | null;
     needByDate?: string;
@@ -335,7 +338,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           </DetailCard>
 
           <DetailCard title="Workflow" description="Current progress through the approval path.">
-            <WorkflowStepper status={ticket.status} teamName={ticket.teamName} />
+            <WorkflowStepper status={ticket.status} teamName={ticket.teamName} skippedL1={!!ticket.l1Skipped} />
           </DetailCard>
 
           <DetailCard title="At a glance" description="Quick summary for the current request.">

@@ -110,6 +110,12 @@ export function AppSidebar({ userRoles, userEmail, canViewProductionStatus, mobi
               </svg>
               Request options
             </Link>
+            <Link href="/admin/approval-routing" className={navLink("/admin/approval-routing")} onClick={onMobileClose}>
+              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+              </svg>
+              Approval routing
+            </Link>
           </div>
         )}
       </nav>

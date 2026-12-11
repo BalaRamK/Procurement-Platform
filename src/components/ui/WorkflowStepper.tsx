@@ -14,7 +14,7 @@ const STEPS: Step[] = [
   { key: "CLOSED", label: "Closed" },
 ];
 
-export function WorkflowStepper({ status }: { status: string; teamName?: string }) {
+export function WorkflowStepper({ status, skippedL1 = false }: { status: string; teamName?: string; skippedL1?: boolean }) {
   if (status === "REJECTED") {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-red-200/50 bg-red-50/60 px-4 py-3 dark:border-red-800/40 dark:bg-red-950/30">
@@ -30,7 +30,8 @@ export function WorkflowStepper({ status }: { status: string; teamName?: string 
     <nav aria-label="Request workflow progress">
       <ol className="grid gap-2">
         {STEPS.map((step, idx) => {
-          const done = activeIdx > idx;
+          const skipped = skippedL1 && step.key === "PENDING_L1_APPROVAL";
+          const done = activeIdx > idx && !skipped;
           const active = activeIdx === idx;
           return (
             <li key={step.key} className="flex min-w-0 items-center gap-3">
@@ -44,7 +45,7 @@ export function WorkflowStepper({ status }: { status: string; teamName?: string 
                 }`}
                 aria-current={active ? "step" : undefined}
               >
-                {done ? "✓" : idx + 1}
+                {done ? "✓" : skipped ? "–" : idx + 1}
               </span>
               <span
                 className={`min-w-0 text-sm font-medium ${
@@ -55,7 +56,7 @@ export function WorkflowStepper({ status }: { status: string; teamName?: string 
                       : "text-slate-500 dark:text-slate-400"
                 }`}
               >
-                {step.label}
+                {skipped ? `${step.label} (skipped)` : step.label}
               </span>
             </li>
           );

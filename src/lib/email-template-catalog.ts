@@ -28,6 +28,7 @@ export const EMAIL_TEMPLATE_FIELDS = [
 export const EMAIL_TEMPLATE_TRIGGER_OPTIONS = [
   { value: "request_created", label: "Request created" },
   { value: "request_submitted_to_l1", label: "Request submitted to L1" },
+  { value: "request_submitted_to_fh", label: "Request submitted to Department Head (L1 skipped)" },
   { value: "l1_approved_moved_to_fh", label: "L1 approved and moved to Department Head" },
   { value: "fh_approved_moved_to_finance", label: "Department Head approved and moved to Finance Approval" },
   { value: "finance_approved_moved_to_cfo", label: "Finance approved and moved to CFO" },
@@ -117,6 +118,15 @@ export const DEFAULT_EMAIL_TEMPLATES: TemplateSeed[] = [
     subjectTemplate: prefixedSubject("Approval required: {{ticketId}} submitted to L1 Approver"),
     bodyTemplate: standardBody(
       "A procurement request has been submitted and is now waiting for L1 approval.",
+      "Please review the item, cost, need-by date, and supporting details in Procurement Platform, then approve or reject the request."
+    ),
+  },
+  {
+    name: "Request submitted to Department Head",
+    trigger: "request_submitted_to_fh",
+    subjectTemplate: prefixedSubject("Approval required: {{ticketId}} submitted to Department Head"),
+    bodyTemplate: standardBody(
+      "A procurement request has been submitted and goes directly to the Department Head, because L1 approval is skipped for this team.",
       "Please review the item, cost, need-by date, and supporting details in Procurement Platform, then approve or reject the request."
     ),
   },
