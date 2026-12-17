@@ -23,6 +23,7 @@ enum TeamName {
   ENGINEERING
   SALES
   DEPLOYMENT
+  ADVANCED_PROCUREMENT
 }
 
 enum TicketStatus {

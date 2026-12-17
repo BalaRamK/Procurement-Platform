@@ -9,6 +9,7 @@ const TEAMS: { value: TeamName; label: string }[] = [
   { value: "ENGINEERING", label: "Engineering" },
   { value: "SALES", label: "Sales" },
   { value: "DEPLOYMENT", label: "Deployment" },
+  { value: "ADVANCED_PROCUREMENT", label: "Advanced Procurement" },
 ];
 
 type AddUserFormProps = {

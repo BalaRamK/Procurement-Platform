@@ -29,6 +29,8 @@ export const EMAIL_TEMPLATE_TRIGGER_OPTIONS = [
   { value: "request_created", label: "Request created" },
   { value: "request_submitted_to_l1", label: "Request submitted to L1" },
   { value: "request_submitted_to_fh", label: "Request submitted to Department Head (L1 skipped)" },
+  { value: "request_submitted_to_cfo", label: "Request submitted to CFO (L1, Department Head and Finance skipped)" },
+  { value: "request_submitted_production_preview", label: "Request submitted (Procurement Team preview, no Department Head step)" },
   { value: "l1_approved_moved_to_fh", label: "L1 approved and moved to Department Head" },
   { value: "fh_approved_moved_to_finance", label: "Department Head approved and moved to Finance Approval" },
   { value: "finance_approved_moved_to_cfo", label: "Finance approved and moved to CFO" },
@@ -128,6 +130,24 @@ export const DEFAULT_EMAIL_TEMPLATES: TemplateSeed[] = [
     bodyTemplate: standardBody(
       "A procurement request has been submitted and goes directly to the Department Head, because L1 approval is skipped for this team.",
       "Please review the item, cost, need-by date, and supporting details in Procurement Platform, then approve or reject the request."
+    ),
+  },
+  {
+    name: "Request submitted to CFO",
+    trigger: "request_submitted_to_cfo",
+    subjectTemplate: prefixedSubject("Approval required: {{ticketId}} submitted to CFO"),
+    bodyTemplate: standardBody(
+      "A procurement request has been submitted and goes directly to CFO approval, because L1, Department Head and Finance approval are not part of this team's flow.",
+      "Please review the item, cost, need-by date, and supporting details in Procurement Platform, then approve or reject the request. Approval moves it to the CDO."
+    ),
+  },
+  {
+    name: "Request submitted (Procurement Team preview)",
+    trigger: "request_submitted_production_preview",
+    subjectTemplate: prefixedSubject("Preview: {{ticketId}} submitted for CFO and CDO approval"),
+    bodyTemplate: standardBody(
+      "A new procurement request has been submitted. It goes directly to CFO and then CDO approval and has not been assigned to the Procurement Team yet.",
+      "This is an early, read-only preview so you can plan ahead. No action is needed until the request reaches Assigned to Production."
     ),
   },
   {

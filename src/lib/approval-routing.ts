@@ -1,10 +1,17 @@
 import { queryOne } from "@/lib/db";
 import { TEAM_NAMES, type TeamName } from "@/types/db";
+import { DIRECT_TO_CFO_TEAMS, startsAtCfo } from "@/lib/team-flow";
 
 /**
- * Per-team option to skip the L1 approval stage: new and re-raised requests for those teams go straight
- * to the Department Head. Stored in app_settings as a comma-separated list of team names.
+ * Where a submitted request starts, by team:
+ *  - normally the L1 approver;
+ *  - the Department Head for teams that have "skip L1" switched on (Admin > Approval routing);
+ *  - the CFO for teams whose flow skips L1, Department Head and Finance (DIRECT_TO_CFO_TEAMS).
  */
+
+export { DIRECT_TO_CFO_TEAMS, startsAtCfo };
+
+/** Per-team option to skip L1. Stored in app_settings as a comma-separated list of team names. */
 export const SKIP_L1_SETTING_KEY = "skip_l1_teams";
 
 export function parseSkipL1Teams(value: string | null | undefined): TeamName[] {
@@ -24,15 +31,36 @@ export async function getSkipL1Teams(): Promise<TeamName[]> {
 }
 
 export type FirstApprovalStage = {
-  status: "PENDING_L1_APPROVAL" | "PENDING_FH_APPROVAL";
+  status: "PENDING_L1_APPROVAL" | "PENDING_FH_APPROVAL" | "PENDING_CFO_APPROVAL";
+  /** True when the request starts later than the L1 stage. */
   skippedL1: boolean;
 };
 
+/** An error whose message is safe to show to the user (the API returns it as a 400). */
+export function approvalRoutingError(message: string) {
+  return Object.assign(new Error(message), { isApprovalRoutingError: true as const });
+}
+
+export function isApprovalRoutingError(e: unknown): e is Error {
+  return e instanceof Error && (e as { isApprovalRoutingError?: boolean }).isApprovalRoutingError === true;
+}
+
 /**
- * Where a submitted request starts. L1 is skipped only when the team has the option on AND an active
- * Department Head exists for it, so a request can never be left with nobody to approve it.
+ * Decides the first approval stage. L1 is skipped for a team only when an active Department Head exists
+ * (so a request can never be left with nobody to approve it). A CFO-first team needs an active CFO; without
+ * one the request is refused with a clear message rather than left stuck.
  */
 export async function resolveFirstApprovalStage(team: string): Promise<FirstApprovalStage> {
+  if (startsAtCfo(team)) {
+    const cfo = await queryOne<{ id: string }>(
+      `SELECT id FROM users WHERE roles @> ARRAY['CFO']::"UserRole"[] AND status = true LIMIT 1`
+    );
+    if (!cfo) {
+      throw approvalRoutingError("No active CFO is set up, so this request cannot be submitted yet. Please contact an administrator.");
+    }
+    return { status: "PENDING_CFO_APPROVAL", skippedL1: true };
+  }
+
   const skipTeams = await getSkipL1Teams();
   if (skipTeams.includes(team as TeamName)) {
     const deptHead = await queryOne<{ id: string }>(

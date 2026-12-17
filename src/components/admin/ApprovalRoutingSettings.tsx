@@ -8,6 +8,8 @@ export type TeamRoutingRow = {
   deptHeads: string[];
   l1Approvers: string[];
   skip: boolean;
+  /** Set for teams with a fixed flow that cannot be changed here. */
+  fixedFlow?: string;
 };
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
@@ -67,20 +69,26 @@ export function ApprovalRoutingSettings({ rows }: { rows: TeamRoutingRow[] }) {
                   <dd className="text-slate-800 dark:text-slate-100">{row.deptHeads.length > 0 ? row.deptHeads.join(", ") : "None assigned"}</dd>
                 </div>
               </dl>
-              <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/30 bg-white/35 p-3 text-sm dark:border-white/10 dark:bg-white/5">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={() => toggle(row.team)}
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
-                />
-                <span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">Skip L1 approval</span>
-                  <span className="mt-0.5 block text-slate-500 dark:text-slate-300">
-                    New and re-raised requests go straight to the Department Head.
+              {row.fixedFlow ? (
+                <p className="mt-4 rounded-2xl border border-white/30 bg-white/35 p-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  {row.fixedFlow}
+                </p>
+              ) : (
+                <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/30 bg-white/35 p-3 text-sm dark:border-white/10 dark:bg-white/5">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => toggle(row.team)}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500/30"
+                  />
+                  <span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">Skip L1 approval</span>
+                    <span className="mt-0.5 block text-slate-500 dark:text-slate-300">
+                      New and re-raised requests go straight to the Department Head.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              )}
               {on && noDeptHead && (
                 <p className="mt-3 rounded-xl border border-amber-300/60 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100">
                   This team has no active Department Head, so requests will still go to L1 until one is assigned.

@@ -6,9 +6,10 @@ const TEAM_PREFIX: Record<TeamName, string> = {
   ENGINEERING: "EN",
   SALES: "SA",
   DEPLOYMENT: "DE",
+  ADVANCED_PROCUREMENT: "AP",
 };
 
-/** Generate a unique requestId: prefix (IN|EN|SA|DE) + 6 digits */
+/** Generate a unique requestId: prefix (IN|EN|SA|DE|AP) + 6 digits */
 export async function generateRequestId(teamName: TeamName): Promise<string> {
   const prefix = TEAM_PREFIX[teamName];
   for (let attempt = 0; attempt < 50; attempt++) {

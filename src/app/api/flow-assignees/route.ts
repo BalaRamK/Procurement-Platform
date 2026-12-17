@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import type { TeamName } from "@/types/db";
+import { TEAM_NAMES } from "@/types/db";
 
 type Assignee = { id: string; name: string | null; email: string };
 
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const team = req.nextUrl.searchParams.get("team") as TeamName | null;
-  if (!team || !["INNOVATION", "ENGINEERING", "SALES", "DEPLOYMENT"].includes(team)) {
+  if (!team || !(TEAM_NAMES as readonly string[]).includes(team)) {
     return NextResponse.json({ error: "Invalid or missing team" }, { status: 400 });
   }
 

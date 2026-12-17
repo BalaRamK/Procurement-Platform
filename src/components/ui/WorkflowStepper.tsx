@@ -1,3 +1,5 @@
+import { skippedStatusesForTeam } from "@/lib/team-flow";
+
 type Step = { key: string; label: string };
 
 const STEPS: Step[] = [
@@ -14,7 +16,12 @@ const STEPS: Step[] = [
   { key: "CLOSED", label: "Closed" },
 ];
 
-export function WorkflowStepper({ status, skippedL1 = false }: { status: string; teamName?: string; skippedL1?: boolean }) {
+export function WorkflowStepper({ status, teamName, skippedL1 = false }: { status: string; teamName?: string; skippedL1?: boolean }) {
+  // Stages this request never goes through: L1 when it was skipped for this request/team, and every stage
+  // before the CFO for teams whose flow starts there.
+  const skippedKeys = new Set<string>(skippedStatusesForTeam(teamName));
+  if (skippedL1) skippedKeys.add("PENDING_L1_APPROVAL");
+
   if (status === "REJECTED") {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-red-200/50 bg-red-50/60 px-4 py-3 dark:border-red-800/40 dark:bg-red-950/30">
@@ -30,7 +37,7 @@ export function WorkflowStepper({ status, skippedL1 = false }: { status: string;
     <nav aria-label="Request workflow progress">
       <ol className="grid gap-2">
         {STEPS.map((step, idx) => {
-          const skipped = skippedL1 && step.key === "PENDING_L1_APPROVAL";
+          const skipped = skippedKeys.has(step.key);
           const done = activeIdx > idx && !skipped;
           const active = activeIdx === idx;
           return (

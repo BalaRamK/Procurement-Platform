@@ -9,6 +9,7 @@ const TEAM_LABELS: Record<TeamName, string> = {
   ENGINEERING: "Engineering",
   SALES: "Sales",
   DEPLOYMENT: "Deployment",
+  ADVANCED_PROCUREMENT: "Advanced Procurement",
 };
 
 type Project = { id: string; name: string; sortOrder: number };

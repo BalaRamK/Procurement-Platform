@@ -20,6 +20,7 @@ export async function GET() {
       ENGINEERING: [],
       SALES: [],
       DEPLOYMENT: [],
+      ADVANCED_PROCUREMENT: [],
     };
     for (const r of chargeRows) {
       if (TEAM_NAMES.includes(r.teamName)) {

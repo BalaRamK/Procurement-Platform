@@ -13,6 +13,7 @@ const TEAMS: { value: TeamName; label: string }[] = [
   { value: "ENGINEERING", label: "Engineering" },
   { value: "SALES", label: "Sales" },
   { value: "DEPLOYMENT", label: "Deployment" },
+  { value: "ADVANCED_PROCUREMENT", label: "Advanced Procurement" },
 ];
 
 const CURRENCIES: { value: CostCurrency; label: string }[] = [
@@ -55,6 +56,8 @@ const TEAM_FLOW_STEPS: Record<TeamName, string[]> = {
   ENGINEERING: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
   SALES: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
   DEPLOYMENT: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
+  // L1, Department Head and Finance are skipped for this team (see src/lib/approval-routing.ts).
+  ADVANCED_PROCUREMENT: ["Requester", "CFO", "CDO", "Production"],
 };
 
 type FlowAssignee = { id: string; name: string | null; email: string } | null;
@@ -266,6 +269,7 @@ export function PurchaseRequestForm({
     ENGINEERING: [],
     SALES: [],
     DEPLOYMENT: [],
+    ADVANCED_PROCUREMENT: [],
   });
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -1542,28 +1546,21 @@ export function PurchaseRequestForm({
               </div>
               <div className="relative z-10 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {TEAM_FLOW_STEPS[teamName].map((label, i) => {
+                  // Steps differ by team, so each one is matched by its label rather than its position.
+                  const person = (assignee: FlowAssignee | undefined) =>
+                    assignee ? (assignee.name ? `${assignee.name} (${assignee.email})` : assignee.email) : "—";
                   let nameEmail = "";
-                  if (i === 0) {
+                  if (label === "Requester") {
                     nameEmail = requesterNameVal ? `${requesterNameVal} (${requesterEmail})` : requesterEmail || "—";
-                  } else if (i === 1 && flowAssignees?.l1Approver) {
-                    nameEmail = flowAssignees.l1Approver.name
-                      ? `${flowAssignees.l1Approver.name} (${flowAssignees.l1Approver.email})`
-                      : flowAssignees.l1Approver.email;
-                  } else if (i === 2 && flowAssignees?.functionalHead) {
-                    nameEmail = flowAssignees.functionalHead.name
-                      ? `${flowAssignees.functionalHead.name} (${flowAssignees.functionalHead.email})`
-                      : flowAssignees.functionalHead.email;
-                  } else if (i === 3) {
-                    const last = flowAssignees?.cfo;
-                    nameEmail = last
-                      ? (last.name ? `${last.name} (${last.email})` : last.email)
-                      : "—";
-                  } else if (i === 4) {
-                    const last = flowAssignees?.cdo;
-                    nameEmail = last
-                      ? (last.name ? `${last.name} (${last.email})` : last.email)
-                      : "—";
-                  } else if (i === 5) {
+                  } else if (label === "L1 Approver") {
+                    nameEmail = flowAssignees?.l1Approver ? person(flowAssignees.l1Approver) : "";
+                  } else if (label === "Department Head") {
+                    nameEmail = flowAssignees?.functionalHead ? person(flowAssignees.functionalHead) : "";
+                  } else if (label === "CFO") {
+                    nameEmail = person(flowAssignees?.cfo);
+                  } else if (label === "CDO") {
+                    nameEmail = person(flowAssignees?.cdo);
+                  } else if (label === "Production") {
                     nameEmail = "Procurement Team";
                   }
                   return (

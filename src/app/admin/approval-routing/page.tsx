@@ -4,6 +4,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getSkipL1Teams } from "@/lib/approval-routing";
+import { startsAtCfo } from "@/lib/team-flow";
 import { asRolesArray, TEAM_NAMES, type TeamName } from "@/types/db";
 import { ApprovalRoutingSettings, type TeamRoutingRow } from "@/components/admin/ApprovalRoutingSettings";
 
@@ -14,6 +15,7 @@ const TEAM_LABELS: Record<TeamName, string> = {
   ENGINEERING: "Engineering",
   SALES: "Sales",
   DEPLOYMENT: "Deployment",
+  ADVANCED_PROCUREMENT: "Advanced Procurement",
 };
 
 export default async function ApprovalRoutingPage() {
@@ -37,7 +39,10 @@ export default async function ApprovalRoutingPage() {
       label: TEAM_LABELS[team],
       deptHeads: namesWithRole("FUNCTIONAL_HEAD"),
       l1Approvers: namesWithRole("L1_APPROVER"),
-      skip: skipTeams.includes(team),
+      skip: !startsAtCfo(team) && skipTeams.includes(team),
+      fixedFlow: startsAtCfo(team)
+        ? "Fixed flow: requests go straight to the CFO, then the CDO. L1, Department Head and Finance approval are not part of this team's flow."
+        : undefined,
     };
   });
 

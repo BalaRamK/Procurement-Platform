@@ -29,6 +29,7 @@ const TEAMS: { value: TeamName; label: string }[] = [
   { value: "ENGINEERING", label: "Engineering" },
   { value: "SALES", label: "Sales" },
   { value: "DEPLOYMENT", label: "Deployment" },
+  { value: "ADVANCED_PROCUREMENT", label: "Advanced Procurement" },
 ];
 
 const TEAM_LABELS: Record<TeamName, string> = {
@@ -36,6 +37,7 @@ const TEAM_LABELS: Record<TeamName, string> = {
   ENGINEERING: "Engineering",
   SALES: "Sales",
   DEPLOYMENT: "Deployment",
+  ADVANCED_PROCUREMENT: "Advanced Procurement",
 };
 
 function roleTone(role: UserRole) {

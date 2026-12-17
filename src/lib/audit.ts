@@ -8,6 +8,7 @@ export type ApprovalAction =
   | "confirm_receipt"
   | "reraised"
   | "l1_skipped"
+  | "stages_skipped"
   | "request_alternate_quote"
   | "submit_alternate_quote"
   | "cancel_alternate_quote";

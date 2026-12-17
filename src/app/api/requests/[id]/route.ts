@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { query, queryClient, queryOne, withTransaction } from "@/lib/db";
 import { getAssigneesForTeam, getProductionEmails, getActiveUserEmailsByRole } from "@/lib/assignees";
 import { logApproval } from "@/lib/audit";
-import { resolveFirstApprovalStage } from "@/lib/approval-routing";
+import { isApprovalRoutingError, resolveFirstApprovalStage } from "@/lib/approval-routing";
 import { logNotification } from "@/lib/notifications";
 import { COST_CURRENCIES, PRIORITIES, TEAM_NAMES, type TicketStatus, type TeamName, type UserRole } from "@/types/db";
 import { isRequesterForActiveRole } from "@/lib/tickets";
@@ -215,7 +215,7 @@ const roleAndTeamForStatus: Record<TicketStatus, { role: string; teamRequired: b
   REJECTED: null,
 };
 
-export async function PATCH(
+async function handlePatch(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -250,27 +250,38 @@ export async function PATCH(
   const isRequester = isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
   const isProduction = activeRole === "PRODUCTION" || session.user.roles?.includes("PRODUCTION");
 
-  // Moves a REJECTED ticket back to the first approval stage. Shared by "reraised" (as is) and by
-  // "update_draft" with resubmit: true (edited first), which passes the team / L1 manager / title just saved.
   const actingUser = session.user;
   const actingEmail = session.user.email;
-  // Sends a request into approval. It normally lands with the L1 approver; for teams that have "skip L1"
-  // switched on (Admin > Approval routing) it goes straight to the Department Head instead.
+
+  // Sends a request into approval and returns the stage it landed in. The starting stage depends on the team:
+  // normally the L1 approver; the Department Head for teams with "skip L1" on (Admin > Approval routing); the CFO
+  // for teams whose flow skips L1, Department Head and Finance (Advanced Procurement). Throws a user-facing
+  // error (before anything changes) when the team's first approver does not exist.
   const startFirstApproval = async (opts: {
     teamName: string;
     l1ManagerId: string | null;
     title: string;
     fromStage: string;
+    beforeMove?: () => Promise<void>;
   }): Promise<TicketStatus> => {
     const first = await resolveFirstApprovalStage(opts.teamName);
     const initialStatus: TicketStatus = first.status;
+    if (opts.beforeMove) await opts.beforeMove();
     await query(
       `UPDATE tickets SET status = $1,
        urgent_reminder_due_at = CASE WHEN priority = 'URGENT' THEN now() + interval '48 hours' ELSE NULL END,
        updated_at = now() WHERE id = $2`,
       [initialStatus, id]
     );
-    if (first.skippedL1) {
+    if (first.status === "PENDING_CFO_APPROVAL") {
+      await logApproval({
+        ticketId: id,
+        userEmail: actingEmail,
+        userId: actingUser.id,
+        action: "stages_skipped",
+        remarks: "L1, Department Head and Finance approval skipped for this team",
+      });
+    } else if (first.skippedL1) {
       await logApproval({
         ticketId: id,
         userEmail: actingEmail,
@@ -280,48 +291,74 @@ export async function PATCH(
       });
     }
     const assignees = await getAssigneesForTeam(opts.teamName as TeamName, opts.l1ManagerId);
-    const position = first.skippedL1 ? "Department Head" : "L1 Approver";
-    const firstApprover = first.skippedL1 ? assignees.functionalHead : assignees.l1Approver;
-    if (firstApprover?.email) {
+    const target =
+      first.status === "PENDING_CFO_APPROVAL"
+        ? { assignee: assignees.cfo, position: ROLE_POSITION_LABELS.CFO ?? "CFO", trigger: "request_submitted_to_cfo" }
+        : first.status === "PENDING_FH_APPROVAL"
+          ? { assignee: assignees.functionalHead, position: "Department Head", trigger: "request_submitted_to_fh" }
+          : { assignee: assignees.l1Approver, position: "L1 Approver", trigger: "request_submitted_to_l1" };
+    if (target.assignee?.email) {
       await logNotification({
         ticketId: id,
         type: "assignment",
-        recipient: firstApprover.email,
+        recipient: target.assignee.email,
         payload: {
           status: initialStatus,
           title: opts.title,
           currentStage: opts.fromStage,
           nextStage: STAGE_LABELS[initialStatus],
           actionBy: actorName(actingUser),
-          approverPosition: position,
-          approverName: assigneeLabel(position, firstApprover),
+          approverPosition: target.position,
+          approverName: assigneeLabel(target.position, target.assignee),
         },
-        emailTrigger: first.skippedL1 ? "request_submitted_to_fh" : "request_submitted_to_l1",
+        emailTrigger: target.trigger,
       });
+    }
+    // With no Department Head step, Production would never get its usual "Department Head approved" heads-up,
+    // so it is sent as soon as the request is raised. Production can already view requests at the CFO stage.
+    if (first.status === "PENDING_CFO_APPROVAL") {
+      for (const email of await getProductionEmails()) {
+        await logNotification({
+          ticketId: id,
+          type: "team_assignment",
+          recipient: email,
+          payload: {
+            title: opts.title,
+            currentStage: STAGE_LABELS[initialStatus],
+            nextStage: STAGE_LABELS[initialStatus],
+            actionBy: actorName(actingUser),
+            approverPosition: "Procurement Team",
+            approverName: "Procurement Team",
+          },
+          emailTrigger: "request_submitted_production_preview",
+        });
+      }
     }
     return initialStatus;
   };
 
+  // Moves a REJECTED ticket back to its first approval stage. Shared by "reraised" (as is) and by
+  // "update_draft" with resubmit: true (edited first), which passes the team / L1 manager / title just saved.
   const reraiseRejectedTicket = async (opts: {
     teamName: string;
     l1ManagerId: string | null;
     title: string;
     remarks?: string;
-  }): Promise<TicketStatus> => {
-    await logApproval({
-      ticketId: id,
-      userEmail: actingEmail,
-      userId: actingUser.id,
-      action: "reraised",
-      remarks: opts.remarks,
-    });
-    return startFirstApproval({
+  }): Promise<TicketStatus> =>
+    startFirstApproval({
       teamName: opts.teamName,
       l1ManagerId: opts.l1ManagerId,
       title: opts.title,
       fromStage: "Rejected",
+      beforeMove: () =>
+        logApproval({
+          ticketId: id,
+          userEmail: actingEmail,
+          userId: actingUser.id,
+          action: "reraised",
+          remarks: opts.remarks,
+        }),
     });
-  };
 
   if (body.action === "update_draft") {
     if (ticket.status !== "DRAFT" && ticket.status !== "REJECTED") {
@@ -927,4 +964,17 @@ export async function PATCH(
   }
 
   return NextResponse.json({ ok: true, status: nextStatus });
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    return await handlePatch(req, context);
+  } catch (e) {
+    // Routing problems (e.g. no active CFO for this team's flow) are shown to the user as a clear message.
+    if (isApprovalRoutingError(e)) return NextResponse.json({ error: e.message }, { status: 400 });
+    throw e;
+  }
 }
