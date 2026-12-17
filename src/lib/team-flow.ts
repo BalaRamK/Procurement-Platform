@@ -1,13 +1,16 @@
 import type { TeamName } from "@/types/db";
 
-/** Teams whose requests go straight to the CFO, then CDO and on as usual (L1, Department Head and Finance are skipped). */
-export const DIRECT_TO_CFO_TEAMS: readonly TeamName[] = ["ADVANCED_PROCUREMENT"];
+/**
+ * Teams whose requests start at Finance approval, then CFO, CDO and on as usual. L1 and Department Head
+ * approval are not part of their flow, and Finance always applies (not only when an item is missing from Zoho).
+ */
+export const FINANCE_FIRST_TEAMS: readonly TeamName[] = ["ADVANCED_PROCUREMENT"];
 
-export function startsAtCfo(team: string | null | undefined) {
-  return !!team && (DIRECT_TO_CFO_TEAMS as readonly string[]).includes(team);
+export function startsAtFinance(team: string | null | undefined) {
+  return !!team && (FINANCE_FIRST_TEAMS as readonly string[]).includes(team);
 }
 
 /** Approval stages that never apply to a team, used to mark them as skipped in the progress stepper. */
 export function skippedStatusesForTeam(team: string | null | undefined): string[] {
-  return startsAtCfo(team) ? ["PENDING_L1_APPROVAL", "PENDING_FH_APPROVAL", "PENDING_FINANCE_APPROVAL"] : [];
+  return startsAtFinance(team) ? ["PENDING_L1_APPROVAL", "PENDING_FH_APPROVAL"] : [];
 }

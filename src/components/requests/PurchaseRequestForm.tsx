@@ -56,8 +56,8 @@ const TEAM_FLOW_STEPS: Record<TeamName, string[]> = {
   ENGINEERING: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
   SALES: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
   DEPLOYMENT: ["Requester", "L1 Approver", "Department Head", "CFO", "CDO", "Production"],
-  // L1, Department Head and Finance are skipped for this team (see src/lib/approval-routing.ts).
-  ADVANCED_PROCUREMENT: ["Requester", "CFO", "CDO", "Production"],
+  // L1 and Department Head are skipped for this team; Finance always applies (see src/lib/team-flow.ts).
+  ADVANCED_PROCUREMENT: ["Requester", "Finance Approval", "CFO", "CDO", "Production"],
 };
 
 type FlowAssignee = { id: string; name: string | null; email: string } | null;
@@ -65,6 +65,7 @@ type FlowAssignees = {
   functionalHead: FlowAssignee;
   l1Approver: FlowAssignee;
   l1Approvers: Exclude<FlowAssignee, null>[];
+  financeApprover: FlowAssignee;
   cfo: FlowAssignee;
   cdo: FlowAssignee;
 };
@@ -1556,6 +1557,8 @@ export function PurchaseRequestForm({
                     nameEmail = flowAssignees?.l1Approver ? person(flowAssignees.l1Approver) : "";
                   } else if (label === "Department Head") {
                     nameEmail = flowAssignees?.functionalHead ? person(flowAssignees.functionalHead) : "";
+                  } else if (label === "Finance Approval") {
+                    nameEmail = person(flowAssignees?.financeApprover);
                   } else if (label === "CFO") {
                     nameEmail = person(flowAssignees?.cfo);
                   } else if (label === "CDO") {

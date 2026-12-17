@@ -273,13 +273,13 @@ async function handlePatch(
        updated_at = now() WHERE id = $2`,
       [initialStatus, id]
     );
-    if (first.status === "PENDING_CFO_APPROVAL") {
+    if (first.status === "PENDING_FINANCE_APPROVAL") {
       await logApproval({
         ticketId: id,
         userEmail: actingEmail,
         userId: actingUser.id,
         action: "stages_skipped",
-        remarks: "L1, Department Head and Finance approval skipped for this team",
+        remarks: "L1 and Department Head approval skipped for this team",
       });
     } else if (first.skippedL1) {
       await logApproval({
@@ -292,8 +292,12 @@ async function handlePatch(
     }
     const assignees = await getAssigneesForTeam(opts.teamName as TeamName, opts.l1ManagerId);
     const target =
-      first.status === "PENDING_CFO_APPROVAL"
-        ? { assignee: assignees.cfo, position: ROLE_POSITION_LABELS.CFO ?? "CFO", trigger: "request_submitted_to_cfo" }
+      first.status === "PENDING_FINANCE_APPROVAL"
+        ? {
+            assignee: assignees.financeApprover,
+            position: ROLE_POSITION_LABELS.FINANCE_APPROVER ?? "Finance Approval",
+            trigger: "request_submitted_to_finance",
+          }
         : first.status === "PENDING_FH_APPROVAL"
           ? { assignee: assignees.functionalHead, position: "Department Head", trigger: "request_submitted_to_fh" }
           : { assignee: assignees.l1Approver, position: "L1 Approver", trigger: "request_submitted_to_l1" };
@@ -315,8 +319,8 @@ async function handlePatch(
       });
     }
     // With no Department Head step, Production would never get its usual "Department Head approved" heads-up,
-    // so it is sent as soon as the request is raised. Production can already view requests at the CFO stage.
-    if (first.status === "PENDING_CFO_APPROVAL") {
+    // so it is sent as soon as the request is raised. Production can already view requests at the Finance stage.
+    if (first.status === "PENDING_FINANCE_APPROVAL") {
       for (const email of await getProductionEmails()) {
         await logNotification({
           ticketId: id,
