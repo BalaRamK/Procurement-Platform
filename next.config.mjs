@@ -6,6 +6,9 @@ const basePath = (process.env.BASE_PATH ?? "").trim().replace(/\/+$/, "");
 const nextConfig = {
   ...(basePath ? { basePath } : {}),
   env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_DOA_ENABLED: process.env.DOA_ENABLED === "true" ? "true" : "" },
+  // The app does not use next/image. Turning the optimizer off removes the /_next/image endpoint, whose
+  // remote code execution advisories are only fixed in Next.js 15.5 and later.
+  images: { unoptimized: true },
 };
 
 export default nextConfig;
