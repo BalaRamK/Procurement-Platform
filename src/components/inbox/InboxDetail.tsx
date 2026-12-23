@@ -29,8 +29,8 @@ export async function InboxDetail({ ticket: t, userId, position }: { ticket: Tic
   const facts: [string, string][] = [
     ["Requester", t.requesterName],
     ["Need by", t.needBy ?? "Not set"],
-    ["Expense head", more?.head ?? "Not set"],
-    ["Budget", more?.budget ? words(more.budget) : "Not set"],
+    // requests on the earlier route never had these
+    ...(t.flow === 2 ? [["Expense head", more?.head ?? "Not set"], ["Budget", more?.budget ? words(more.budget) : "Not set"]] as [string, string][] : []),
   ];
   return (
     <>
@@ -56,7 +56,7 @@ export async function InboxDetail({ ticket: t, userId, position }: { ticket: Tic
         </dl>
 
         <section>
-          <div className="mb-1 flex items-baseline justify-between"><h2 className="!text-[15px]">Line items</h2><Link href={`/requests/${t.id}`} className="q-link text-[13px]">Open full request</Link></div>
+          <div className="mb-1 flex items-baseline justify-between"><h2 className="!text-[15px]">Line items</h2>{(route.mine || canEdit) && <Link href={`/requests/${t.id}`} className="q-link text-[13px]">Open full request</Link>}</div>
           <ul>
             {extras.items.slice(0, 6).map((it, i) => (
               <li key={i} className="flex justify-between gap-4 border-t border-[#DCDFE6] py-[9px] text-[13.5px]">
