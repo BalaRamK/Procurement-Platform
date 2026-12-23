@@ -54,16 +54,14 @@ async function getApprovalHistory(userId: string) {
 }
 
 export default async function DashboardPage({
-  searchParams = {},
+  searchParams,
 }: {
-  searchParams?: Promise<{ q?: string }> | { q?: string };
+  searchParams?: Promise<{ q?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
 
-  const resolved = searchParams && typeof (searchParams as Promise<unknown>).then === "function"
-    ? await (searchParams as Promise<{ q?: string }>)
-    : (searchParams as { q?: string }) ?? {};
+  const resolved: { q?: string } = (await searchParams) ?? {};
   const q = resolved.q;
   const role = session.user.activeRole ?? getPrimaryRole(session.user.roles);
   const userTeam = session.user.team ?? null;

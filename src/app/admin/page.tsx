@@ -9,14 +9,12 @@ import { UserManagement } from "@/components/admin/UserManagement";
 import { ROLE_LABELS } from "@/lib/constants";
 
 export default async function AdminUsersPage({
-  searchParams = {},
+  searchParams,
 }: {
-  searchParams?: Promise<{ q?: string }> | { q?: string };
+  searchParams?: Promise<{ q?: string }>;
 }) {
   const session = await getServerSession(authOptions);
-  const resolved = searchParams && typeof (searchParams as Promise<unknown>).then === "function"
-    ? await (searchParams as Promise<{ q?: string }>)
-    : (searchParams as { q?: string }) ?? {};
+  const resolved: { q?: string } = (await searchParams) ?? {};
   const q = (resolved.q ?? "").trim();
   const where = q ? `WHERE (email ILIKE $1 OR name ILIKE $1)` : "";
   const args = q ? [`%${q}%`] : [];

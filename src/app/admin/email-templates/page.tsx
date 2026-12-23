@@ -5,16 +5,14 @@ import Link from "next/link";
 import { EmailTemplateManager } from "@/components/admin/EmailTemplateManager";
 
 export default async function AdminEmailTemplatesPage({
-  searchParams = {},
+  searchParams,
 }: {
-  searchParams?: Promise<{ tab?: string }> | { tab?: string };
+  searchParams?: Promise<{ tab?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/auth/signin");
   if (!session.user.roles?.includes("SUPER_ADMIN")) redirect("/dashboard");
-  const resolved = searchParams && typeof (searchParams as Promise<unknown>).then === "function"
-    ? await (searchParams as Promise<{ tab?: string }>)
-    : (searchParams as { tab?: string }) ?? {};
+  const resolved: { tab?: string } = (await searchParams) ?? {};
   const initialTab = resolved.tab === "delivery" || resolved.tab === "diagnostics" ? resolved.tab : "templates";
 
   return (
