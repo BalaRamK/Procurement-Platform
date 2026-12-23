@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 import { z } from "zod";
-import { query } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 import { TEAM_NAMES } from "@/types/db";
 import { refreshPendingAssignees } from "@/lib/doa/requests";
 import { doaFailure, doaUser } from "@/lib/doa/http";
@@ -37,31 +38,40 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("fx"), currency: z.enum(["USD", "EUR"]), rate: z.number().positive() }),
 ]);
 
+// one change, or everything the Save button collected: applied together or not at all
+const body = z.union([action, z.object({ type: z.literal("save"), changes: z.array(action).min(1).max(500) })]);
+
+async function apply(client: PoolClient, a: z.infer<typeof action>) {
+  if (a.type === "addHolder") {
+    await client.query(
+      `INSERT INTO doa_position_holders (position_code, user_id, is_alternate, scope_kind, scope_value)
+       SELECT $1, $2::uuid, $3, CASE WHEN $4::text IS NULL THEN NULL ELSE 'TEAM' END, $4 WHERE NOT EXISTS
+         (SELECT 1 FROM doa_position_holders WHERE position_code = $1 AND user_id = $2::uuid AND active AND scope_value IS NOT DISTINCT FROM $4)`,
+      [a.position, a.userId, a.alternate, a.team]
+    );
+  } else if (a.type === "removeHolder") {
+    await client.query("DELETE FROM doa_position_holders WHERE id = $1", [a.id]);
+  } else if (a.type === "threshold") {
+    await client.query("UPDATE doa_thresholds SET amount_inr = $2 WHERE key = $1", [a.key, a.amountInr]);
+  } else if (a.type === "head") {
+    // the column name comes from the fixed list above, never from free text
+    await client.query(`UPDATE doa_expense_heads SET ${a.field} = $2 WHERE code = $1`, [a.code, a.value]);
+  } else {
+    await client.query("INSERT INTO doa_fx_rates (currency, rate_to_inr, effective_from) VALUES ($1,$2,current_date)", [a.currency, a.rate]);
+  }
+}
+
 export async function POST(req: NextRequest) {
   const { response } = await doaUser({ admin: true });
   if (response) return response;
-  const parsed = action.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Check the value and try again." }, { status: 400 });
-  const a = parsed.data;
+  const parsed = body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Check the values and try again." }, { status: 400 });
+  const changes = parsed.data.type === "save" ? parsed.data.changes : [parsed.data];
   try {
-    if (a.type === "addHolder") {
-      await query(
-        `INSERT INTO doa_position_holders (position_code, user_id, is_alternate, scope_kind, scope_value)
-         SELECT $1, $2::uuid, $3, CASE WHEN $4::text IS NULL THEN NULL ELSE 'TEAM' END, $4 WHERE NOT EXISTS
-           (SELECT 1 FROM doa_position_holders WHERE position_code = $1 AND user_id = $2::uuid AND active AND scope_value IS NOT DISTINCT FROM $4)`,
-        [a.position, a.userId, a.alternate, a.team]
-      );
-    } else if (a.type === "removeHolder") {
-      await query("DELETE FROM doa_position_holders WHERE id = $1", [a.id]);
-    } else if (a.type === "threshold") {
-      await query("UPDATE doa_thresholds SET amount_inr = $2 WHERE key = $1", [a.key, a.amountInr]);
-    } else if (a.type === "head") {
-      // the column name comes from the fixed list above, never from free text
-      await query(`UPDATE doa_expense_heads SET ${a.field} = $2 WHERE code = $1`, [a.code, a.value]);
-    } else {
-      await query("INSERT INTO doa_fx_rates (currency, rate_to_inr, effective_from) VALUES ($1,$2,current_date)", [a.currency, a.rate]);
-    }
-    if (a.type === "addHolder" || a.type === "removeHolder") await refreshPendingAssignees();
+    await withTransaction(async (client) => {
+      for (const change of changes) await apply(client, change);
+    });
+    if (changes.some((c) => c.type === "addHolder" || c.type === "removeHolder")) await refreshPendingAssignees();
     return NextResponse.json({ ok: true });
   } catch (e) {
     return doaFailure(e);

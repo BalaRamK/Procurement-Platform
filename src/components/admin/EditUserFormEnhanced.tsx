@@ -73,7 +73,7 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-white/30 bg-white/55 p-5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
+    <section className="q-section rounded-3xl border border-white/30 bg-white/55 p-5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
       <div className="mb-4">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
         {description ? <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{description}</p> : null}
@@ -145,8 +145,8 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid max-w-5xl gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-6">
+    <form onSubmit={handleSubmit} className="q-form grid max-w-5xl gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="q-stack space-y-6">
         <SectionCard title="Identity" description="Update the person's sign-in email and display information for the platform.">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
@@ -179,7 +179,7 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
               return (
                 <label
                   key={role}
-                  className={`rounded-2xl border p-4 transition ${
+                  className={`q-option rounded-2xl border p-4 transition ${
                     selected
                       ? `${roleTone(role)} shadow-sm`
                       : "border-white/30 bg-white/35 hover:border-primary-200 dark:border-white/10 dark:bg-white/5"
@@ -223,7 +223,7 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
         </SectionCard>
 
         <SectionCard title="Additional access" description="Optional pages this profile can open, on top of its roles.">
-          <label className="flex items-start gap-3 rounded-2xl border border-white/30 bg-white/35 p-4 text-sm dark:border-white/10 dark:bg-white/5">
+          <label className="q-option flex items-start gap-3 rounded-2xl border border-white/30 bg-white/35 p-4 text-sm dark:border-white/10 dark:bg-white/5">
             <input
               type="checkbox"
               checked={productionStatusAccess}
@@ -260,7 +260,7 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
         </div>
       </div>
 
-      <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
+      <aside className="q-aside space-y-4 xl:sticky xl:top-6 xl:self-start">
         <SectionCard title="Current access summary" description="Quick view of how this profile is configured.">
           <div className="grid gap-3">
             <div className="rounded-2xl border border-white/30 bg-white/35 px-4 py-3 dark:border-white/10 dark:bg-white/5">

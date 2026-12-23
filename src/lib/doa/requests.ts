@@ -11,7 +11,7 @@ import { splitFlag, SPLIT_WINDOW_DAYS, type SplitCandidate } from "./split";
 import type { RequestInput, RouteStep } from "./types";
 import { approve, reject, resume, sendBack, startFlow, type FlowOutcome, type FlowStep } from "./workflow";
 
-export type RequestFlowErrorCode = "NOT_FOUND" | "WRONG_STATE" | "NOT_REQUESTER" | "MISSING_HOLDERS" | "RESOLUTION_REQUIRED" | "LEGAL_FILE_REQUIRED" | "OWN_REQUEST";
+export type RequestFlowErrorCode = "NOT_FOUND" | "WRONG_STATE" | "NOT_REQUESTER" | "MISSING_HOLDERS" | "RESOLUTION_REQUIRED" | "LEGAL_FILE_REQUIRED" | "OWN_REQUEST" | "BAD_ASSIGNEE";
 export type Actor = { id: string; email: string };
 export type Decision = "approve" | "reject" | "redo";
 
@@ -70,7 +70,8 @@ async function saveSteps(client: PoolClient, ticketId: string, steps: FlowStep[]
          seq = EXCLUDED.seq, state = EXCLUDED.state, assignee_ids = EXCLUDED.assignee_ids, covered_by = EXCLUDED.covered_by,
          acted_by = CASE WHEN $14 THEN NULL ELSE COALESCE(EXCLUDED.acted_by, ticket_approval_steps.acted_by) END,
          acted_at = CASE WHEN $14 THEN NULL ELSE COALESCE(EXCLUDED.acted_at, ticket_approval_steps.acted_at) END,
-         remarks = CASE WHEN $14 THEN NULL ELSE COALESCE(EXCLUDED.remarks, ticket_approval_steps.remarks) END`,
+         remarks = CASE WHEN $14 THEN NULL ELSE COALESCE(EXCLUDED.remarks, ticket_approval_steps.remarks) END,
+         reassigned_by = CASE WHEN ticket_approval_steps.assignee_ids = EXCLUDED.assignee_ids THEN ticket_approval_steps.reassigned_by END`,
       [ticketId, i, s.key, s.role, s.position, s.label, s.kind, s.group, s.state, s.assigneeIds, s.coveredBy ?? null, stamp?.by ?? null, stamp?.remarks ?? null, reopened]
     );
   }
@@ -130,13 +131,15 @@ export async function refreshPendingAssignees() {
   for (const t of tickets) {
     const [holders, own] = await Promise.all([loadPositionHolders(t.teamName), profileIds(t.requesterId)]);
     const steps = await query<{ id: string; positionCode: string }>(
-      "SELECT id, position_code FROM ticket_approval_steps WHERE ticket_id = $1 AND state IN ('WAITING','ACTIVE')",
+      // a step an administrator handed to someone stays with them for as long as their account is active
+      `SELECT s.id, s.position_code FROM ticket_approval_steps s WHERE s.ticket_id = $1 AND s.state IN ('WAITING','ACTIVE')
+         AND (s.reassigned_by IS NULL OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.assignee_ids[1] AND u.status = true))`,
       [t.id]
     );
     for (const step of steps) {
       const holder = holders[step.positionCode];
       const people = holder ? [holder.primary].concat(holder.alternates).filter((id) => own.indexOf(id) < 0) : [];
-      await query("UPDATE ticket_approval_steps SET assignee_ids = $2::uuid[] WHERE id = $1 AND state IN ('WAITING','ACTIVE')", [step.id, people]);
+      await query("UPDATE ticket_approval_steps SET assignee_ids = $2::uuid[], reassigned_by = NULL WHERE id = $1 AND state IN ('WAITING','ACTIVE')", [step.id, people]);
     }
   }
 }
@@ -245,5 +248,41 @@ export async function decide(ticketId: string, decision: Decision, actor: Actor,
     }
     await log(client, ticketId, actor, decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "returned", note);
     return { status: STATUS[result.outcome], steps: result.steps };
+  });
+}
+
+/**
+ * An administrator hands a step that has not been decided to a named person. The rules that protect an approval still
+ * apply: not the requester, not twice by the same person, and not both halves of a joint approval.
+ */
+export async function reassign(ticketId: string, stepKey: string, toUserId: string, actor: Actor, reason: string) {
+  return withTransaction(async (client) => {
+    const ticket = await lockTicket(client, ticketId);
+    if (ticket.flowVersion !== 2 || ticket.status !== "PENDING_DOA_APPROVAL") {
+      throw requestError("WRONG_STATE", "This request is not waiting for approval.");
+    }
+    const requester = await profileIds(ticket.requesterId);
+    if (requester.indexOf(actor.id) >= 0) throw requestError("OWN_REQUEST", "You cannot change who approves your own request.");
+    const person = await queryOneClient<{ name: string }>(client, "SELECT COALESCE(name, email) AS name FROM users WHERE id = $1 AND status = true", [toUserId]);
+    if (!person) throw requestError("BAD_ASSIGNEE", "Choose an active user.");
+    if (requester.indexOf(toUserId) >= 0) throw requestError("BAD_ASSIGNEE", "The requester cannot approve their own request.");
+
+    const steps = await loadSteps(client, ticketId);
+    const step = steps.find((s) => s.key === stepKey && (s.state === "ACTIVE" || s.state === "WAITING"));
+    if (!step) throw requestError("WRONG_STATE", "That step has already been decided.");
+    const same = await profileIds(toUserId);
+    if (steps.some((s) => s.state === "APPROVED" && s.actedBy && same.indexOf(s.actedBy) >= 0)) {
+      throw requestError("BAD_ASSIGNEE", `${person.name} has already approved this request. One person approves only once.`);
+    }
+    if (step.group && steps.some((s) => s.key !== step.key && s.group === step.group && s.assigneeIds.length > 0 && same.indexOf(s.assigneeIds[0]) >= 0)) {
+      throw requestError("BAD_ASSIGNEE", `${person.name} already holds the other half of this joint approval.`);
+    }
+    if (step.assigneeIds.length === 1 && step.assigneeIds[0] === toUserId) throw requestError("BAD_ASSIGNEE", `${person.name} already has this step.`);
+
+    const before = await queryOneClient<{ name: string }>(client, "SELECT COALESCE(name, email) AS name FROM users WHERE id = $1", [step.assigneeIds[0] ?? null]);
+    await client.query("UPDATE ticket_approval_steps SET assignee_ids = ARRAY[$3::uuid], reassigned_by = $4 WHERE ticket_id = $1 AND step_key = $2", [ticketId, stepKey, toUserId, actor.id]);
+    await client.query("UPDATE tickets SET updated_at = now() WHERE id = $1", [ticketId]);
+    await log(client, ticketId, actor, "reassigned", `${step.label}: ${before?.name ?? "nobody"} to ${person.name}. ${reason.trim()}`);
+    return { active: step.state === "ACTIVE" };
   });
 }

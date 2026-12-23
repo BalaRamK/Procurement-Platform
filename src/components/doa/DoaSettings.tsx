@@ -13,6 +13,8 @@ type Data = {
   fx: { currency: string; rateToInr: number }[];
 };
 
+type Added = { position: string; userId: string; alternate: boolean; team: string | null };
+
 const SWITCHES = [
   ["legacy_l1_enabled", "legacyL1Enabled", "L1 manager first"],
   ["legacy_cdo_enabled", "legacyCdoEnabled", "CDO after CFO"],
@@ -23,8 +25,15 @@ export function DoaSettings() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
   // new holders are added for this team; empty means all teams
   const [team, setTeam] = useState("");
+  // what has been changed on screen and not yet saved
+  const [added, setAdded] = useState<Added[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [limits, setLimits] = useState<Record<string, string>>({});
+  const [switches, setSwitches] = useState<Record<string, boolean>>({});
+  const [rates, setRates] = useState<Record<string, string>>({});
 
   const load = () =>
     apiFetch("/api/admin/doa")
@@ -34,19 +43,62 @@ export function DoaSettings() {
     void load();
   }, []);
 
-  async function save(body: unknown) {
-    const res = await apiFetch("/api/admin/doa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    setError(res.ok ? "" : (await res.json().catch(() => ({}))).error ?? "That did not work.");
-    setSaved(res.ok ? "Saved." : "");
-    void load();
+  // only what differs from what is stored counts as a change
+  const changes: unknown[] = !data ? [] : [
+    ...removed.map((id) => ({ type: "removeHolder", id })),
+    ...added.map((a) => ({ type: "addHolder", ...a })),
+    ...data.thresholds.filter((t) => t.key in limits && Number(limits[t.key]) !== t.amountInr).map((t) => ({ type: "threshold", key: t.key, amountInr: Number(limits[t.key]) })),
+    ...data.heads.flatMap((h) => SWITCHES.filter(([field, key]) => `${h.code}.${field}` in switches && switches[`${h.code}.${field}`] !== h[key])
+      .map(([field]) => ({ type: "head", code: h.code, field, value: switches[`${h.code}.${field}`] }))),
+    ...["USD", "EUR"].filter((c) => rates[c] && Number(rates[c]) !== data.fx.find((f) => f.currency === c)?.rateToInr).map((c) => ({ type: "fx", currency: c, rate: Number(rates[c]) })),
+  ];
+  const dirty = changes.length > 0;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function cancel() {
+    setAdded([]);
+    setRemoved([]);
+    setLimits({});
+    setSwitches({});
+    setRates({});
+    setError("");
+  }
+
+  /** Any edit clears the last "Saved". */
+  const edit = <T,>(set: (next: (previous: T) => T) => void, next: (previous: T) => T) => {
+    setSaved("");
+    set(next);
+  };
+
+  async function save() {
+    if (Object.values(limits).some((v) => !(Number(v) > 0))) return setError("Every amount limit must be a number above zero.");
+    if (Object.values(rates).some((v) => v !== "" && !(Number(v) > 0))) return setError("An exchange rate must be a number above zero.");
+    setBusy(true);
+    setError("");
+    const res = await apiFetch("/api/admin/doa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "save", changes }) });
+    if (!res.ok) {
+      setBusy(false);
+      return setError((await res.json().catch(() => ({}))).error ?? "That did not work.");
+    }
+    await load();
+    cancel();
+    setBusy(false);
+    setSaved("Saved.");
   }
 
   if (!data) return <p className="text-sm">{error || "Loading…"}</p>;
+  const person = (id: string) => data.users.find((u) => u.id === id)?.name ?? data.users.find((u) => u.id === id)?.email ?? id;
+  const suffix = (alternate: boolean, t: string | null) => `${alternate ? " (alternate)" : ""}${t ? ` [${t.replace(/_/g, " ")}]` : ""}`;
+
   return (
     <div className="space-y-6 text-sm">
       <h1 className="text-xl font-semibold">Approval limits and approvers</h1>
-      {error && <p role="alert" className="text-red-600">{error}</p>}
-      <p role="status" className="text-green-700">{saved}</p>
 
       <section className="card p-4">
         <h2 className="mb-3 text-base font-semibold">Who holds each position</h2>
@@ -61,15 +113,32 @@ export function DoaSettings() {
           {data.positions.map((p) => (
             <div key={p.code} className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-700">
               <span className="w-56 font-medium">{p.label}</span>
-              {data.holders.filter((h) => h.positionCode === p.code).map((h) => (
-                <span key={h.id} className="rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-800">
-                  {h.name ?? h.email}{h.isAlternate ? " (alternate)" : ""}{h.team ? ` [${h.team.replace(/_/g, " ")}]` : ""}{" "}
-                  <button type="button" aria-label={`Remove ${h.name ?? h.email} from ${p.label}`} className="inline-flex h-6 w-6 items-center justify-center" onClick={() => window.confirm(`Remove ${h.name ?? h.email} from ${p.label}? Waiting requests move to the remaining holders.`) && save({ type: "removeHolder", id: h.id })}>×</button>
+              {data.holders.filter((h) => h.positionCode === p.code).map((h) => {
+                const going = removed.includes(h.id);
+                const name = h.name ?? h.email;
+                return (
+                  <span key={h.id} className="rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-800">
+                    <span className={going ? "line-through opacity-60" : ""}>{name}{suffix(h.isAlternate, h.team)}</span>{" "}
+                    <button type="button" aria-label={going ? `Keep ${name} in ${p.label}` : `Remove ${name} from ${p.label}`} className="inline-flex min-h-6 min-w-6 items-center justify-center"
+                      onClick={() => edit(setRemoved, (ids: string[]) => (going ? ids.filter((id) => id !== h.id) : ids.concat(h.id)))}>{going ? "Undo" : "×"}</button>
+                  </span>
+                );
+              })}
+              {added.filter((a) => a.position === p.code).map((a) => (
+                <span key={`${a.userId}-${a.alternate}-${a.team}`} className="rounded-md bg-amber-100 px-2 py-1 dark:bg-amber-900">
+                  {person(a.userId)}{suffix(a.alternate, a.team)}, not saved{" "}
+                  <button type="button" aria-label={`Do not add ${person(a.userId)} to ${p.label}`} className="inline-flex h-6 w-6 items-center justify-center" onClick={() => edit(setAdded, (list: Added[]) => list.filter((x) => x !== a))}>×</button>
                 </span>
               ))}
               {(["Add holder", "Add alternate"] as const).map((text) => (
                 <select key={text} aria-label={`${text} for ${p.label}`} className="input-base !w-auto" value=""
-                  onChange={(e) => e.target.value && save({ type: "addHolder", position: p.code, userId: e.target.value, alternate: text === "Add alternate", team: team || null })}>
+                  onChange={(e) => {
+                    const userId = e.target.value;
+                    if (!userId) return;
+                    // adding someone who is already there for this team does nothing
+                    edit(setAdded, (list: Added[]) => list.some((x) => x.position === p.code && x.userId === userId && x.team === (team || null)) ? list
+                      : list.concat({ position: p.code, userId, alternate: text === "Add alternate", team: team || null }));
+                  }}>
                   <option value="">{text}…</option>
                   {data.users.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email}</option>)}
                 </select>
@@ -84,8 +153,8 @@ export function DoaSettings() {
         <div className="flex flex-wrap gap-4">
           {data.thresholds.map((t) => (
             <label key={t.key}>{t.label}
-              <input type="number" min="1" className="input-base mt-1 !w-40" defaultValue={t.amountInr}
-                onBlur={(e) => Number(e.target.value) !== t.amountInr && save({ type: "threshold", key: t.key, amountInr: Number(e.target.value) })} />
+              <input type="number" min="1" className="input-base mt-1 !w-40" value={limits[t.key] ?? String(t.amountInr)}
+                onChange={(e) => edit(setLimits, (l: Record<string, string>) => ({ ...l, [t.key]: e.target.value }))} />
             </label>
           ))}
         </div>
@@ -98,7 +167,7 @@ export function DoaSettings() {
             <span className="w-56 font-medium">{h.label}</span>
             {SWITCHES.map(([field, key, text]) => (
               <label key={field} className="flex items-center gap-2">
-                <input type="checkbox" checked={h[key]} onChange={(e) => save({ type: "head", code: h.code, field, value: e.target.checked })} />
+                <input type="checkbox" checked={switches[`${h.code}.${field}`] ?? h[key]} onChange={(e) => edit(setSwitches, (v: Record<string, boolean>) => ({ ...v, [`${h.code}.${field}`]: e.target.checked }))} />
                 {text}
               </label>
             ))}
@@ -111,13 +180,21 @@ export function DoaSettings() {
         <div className="flex flex-wrap gap-4">
           {["USD", "EUR"].map((c) => (
             <label key={c}>{c}
-              <input type="number" min="0.01" step="0.01" placeholder="Not set" className="input-base mt-1 !w-40" defaultValue={data.fx.find((f) => f.currency === c)?.rateToInr ?? ""}
-                onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== data.fx.find((f) => f.currency === c)?.rateToInr && save({ type: "fx", currency: c, rate: Number(e.target.value) })} />
+              <input type="number" min="0.01" step="0.01" placeholder="Not set" className="input-base mt-1 !w-40" value={rates[c] ?? String(data.fx.find((f) => f.currency === c)?.rateToInr ?? "")}
+                onChange={(e) => edit(setRates, (v: Record<string, string>) => ({ ...v, [c]: e.target.value }))} />
             </label>
           ))}
         </div>
         <p className="mt-2 text-slate-500">A currency without a rate cannot be chosen on the request form.</p>
       </section>
+
+      <div className="card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 p-4">
+        <p role="status" className="mr-auto">{dirty ? `${changes.length} unsaved change${changes.length > 1 ? "s" : ""}` : saved || "No changes"}</p>
+        {error && <p role="alert" className="w-full text-red-600 sm:w-auto">{error}</p>}
+        <button type="button" className="btn-secondary" disabled={!dirty || busy} onClick={cancel}>Cancel</button>
+        <button type="button" className="btn-primary" disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</button>
+      </div>
+      {removed.length > 0 && <p className="text-slate-500">Saving moves waiting requests to the remaining holders.</p>}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export default function AwayPage() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">Away dates</h1>
-      <p className="text-sm text-slate-500">While you are away, your alternate is told about approvals waiting for you.</p>
+      <p className="text-sm text-slate-500">Your alternate gets an email when your away dates start, and is told about approvals waiting for you.</p>
       <form onSubmit={add} className="card flex flex-wrap items-end gap-3 p-4 text-sm">
         <label>From<input type="date" required className="input-base mt-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>To<input type="date" required className="input-base mt-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>

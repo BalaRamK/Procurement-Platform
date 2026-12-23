@@ -74,7 +74,18 @@ export function SectionCard({ title, description, actions, children, className =
   );
 }
 
+const NEW_LOOK = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+
 export function MetricCard({ label, value, hint, tone = "default", valueClassName = "", hintClassName = "" }: MetricCardProps) {
+  if (NEW_LOOK) {
+    return (
+      <div className="card min-w-0 p-4">
+        <p className="text-xs text-[#566074]">{label}</p>
+        <p className="q-figure mt-1 break-words text-[20px]">{value}</p>
+        {hint ? <p className="mt-0.5 break-words text-[12.5px] text-[#566074]">{hint}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className={`min-w-0 rounded-2xl border p-4 shadow-sm ${metricStyles[tone]}`}>
       <p className="text-xs font-medium uppercase tracking-[0.18em] text-current/70">{label}</p>
@@ -86,13 +97,22 @@ export function MetricCard({ label, value, hint, tone = "default", valueClassNam
 
 export function Pill({ children, tone = "neutral", className = "" }: PillProps) {
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${pillStyles[tone]} ${className}`.trim()}>
+    <span className={`inline-flex items-center ${NEW_LOOK ? "rounded" : "rounded-full"} border px-2.5 py-1 text-xs font-medium ${pillStyles[tone]} ${className}`.trim()}>
       {children}
     </span>
   );
 }
 
 export function TabBar({ tabs, activeId, onChange }: TabBarProps) {
+  if (NEW_LOOK) {
+    return (
+      <div className="q-switch max-w-full overflow-x-auto">
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" aria-pressed={tab.id === activeId} onClick={() => onChange(tab.id)}>{tab.label}</button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="rounded-3xl border border-white/30 bg-white/55 p-1.5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-900/35">
       <div className="grid gap-1 sm:grid-cols-3">

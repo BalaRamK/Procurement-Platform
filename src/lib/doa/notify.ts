@@ -32,15 +32,19 @@ export function renderStepEmail(t: Pick<Summary, "id" | "requestId" | "title" | 
   if (t.needBy) rows.push(["Need by", t.needBy]);
   if (t.route) rows.push(["Route", t.route]);
   if (mail.remarks) rows.push(["Remarks", mail.remarks]);
-  const text = [mail.intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Open request: ${url}`].join("\n");
+  return layout(mail.heading, mail.intro, rows, url, "Review request", "Open request");
+}
+
+function layout(heading: string, intro: string, rows: [string, string][], url: string, button: string, textLink: string) {
+  const text = [intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `${textLink}: ${url}`].join("\n");
   const html = `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#EDEEF2;font-family:Arial,Helvetica,sans-serif;color:#050404;">
 <table role="presentation" width="100%" width="600" align="center" style="width:100%;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #D5D8E0;border-radius:6px;" cellpadding="0" cellspacing="0">
 <tr><td style="padding:20px 24px 0;"><img src="${escape(appBaseUrl())}/brand/qnu-logo.png" width="120" alt="QNu" style="display:block;border:0;"></td></tr>
-<tr><td style="padding:12px 24px 0;"><h1 style="margin:0;font-size:20px;">${escape(mail.heading)}</h1><p style="margin:10px 0 0;font-size:14px;color:#566074;line-height:1.5;">${escape(mail.intro)}</p></td></tr>
+<tr><td style="padding:12px 24px 0;"><h1 style="margin:0;font-size:20px;">${escape(heading)}</h1><p style="margin:10px 0 0;font-size:14px;color:#566074;line-height:1.5;">${escape(intro)}</p></td></tr>
 <tr><td style="padding:16px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${rows.map(([k, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #EDEEF2;font-size:14px;color:#566074;width:30%;">${escape(k)}</td><td style="padding:8px 0;border-top:1px solid #EDEEF2;font-size:14px;">${escape(v)}</td></tr>`).join("")}
 </table></td></tr>
-<tr><td style="padding:0 24px 24px;"><a href="${escape(url)}" style="display:inline-block;padding:13px 20px;border-radius:6px;background:#F76641;color:#050404;font-weight:bold;font-size:14px;text-decoration:none;">Review request</a></td></tr>
+<tr><td style="padding:0 24px 24px;"><a href="${escape(url)}" style="display:inline-block;padding:13px 20px;border-radius:6px;background:#F76641;color:#050404;font-weight:bold;font-size:14px;text-decoration:none;">${escape(button)}</a></td></tr>
 </table></body></html>`;
   return { text, html };
 }
@@ -57,10 +61,8 @@ async function emails(ids: string[]) {
   return rows.map((r) => r.email);
 }
 
-/** Tell whoever needs to know where the request now stands. `progress` also keeps the requester posted after an approval. */
-export async function notifyFlow(ticketId: string, progress = false) {
-  try {
-    const t = await queryOne<Summary>(
+const summary = (ticketId: string) =>
+  queryOne<Summary>(
       `SELECT t.id, t.request_id, t.title, t.requester_name, u.email AS requester_email, t.amount_inr::float8 AS amount_inr,
          t.status, t.rejection_remarks AS remarks, t.budget_type AS budget, to_char(t.need_by_date, 'DD Mon YYYY') AS need_by,
          (SELECT h.label FROM doa_expense_heads h WHERE h.code = t.expense_head) AS expense_head,
@@ -69,7 +71,87 @@ export async function notifyFlow(ticketId: string, progress = false) {
             FROM ticket_approval_steps s WHERE s.ticket_id = t.id AND s.state NOT IN ('SKIPPED','COVERED')) AS route
        FROM tickets t JOIN users u ON u.id = t.requester_id WHERE t.id = $1`,
       [ticketId]
+  );
+
+/**
+ * What to tell an approver whose step is open. After a correction, someone who has already seen the request is told that
+ * it changed, rather than getting the same email as the first time.
+ */
+async function ask(ticketId: string, assigneeIds: string[], board: boolean) {
+  if (board) return { subject: "Board resolution needed", heading: "Upload the Board resolution", intro: "Attach the Board resolution to this request, then confirm it." };
+  const seen = await queryOne<{ action: string; remarks: string | null }>(
+    `SELECT a.action, a.remarks FROM approval_logs a
+     WHERE a.ticket_id = $1 AND a.user_id = ANY($2::uuid[]) AND a.action IN ('approved','returned')
+       AND a.created_at < (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action = 'resubmitted')
+       AND NOT EXISTS (SELECT 1 FROM approval_logs b WHERE b.ticket_id = $1 AND b.user_id = a.user_id AND b.action = 'approved'
+             AND b.created_at > (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action = 'resubmitted'))
+     ORDER BY a.created_at DESC LIMIT 1`,
+    [ticketId, assigneeIds]
+  );
+  if (seen?.action === "returned") {
+    return { subject: "Corrected", heading: "Corrected and back with you", intro: "You sent this request back. The requester has corrected it and it needs your decision.", remarks: seen.remarks ? `You asked: ${seen.remarks}` : null };
+  }
+  if (seen) return { subject: "Details changed", heading: "Details changed, please approve again", intro: "You approved this request before. Its details have changed since, so it needs your approval again." };
+  return { subject: "Approval needed", heading: "Your approval is needed", intro: "A procurement request is waiting for your decision." };
+}
+
+/** Tell the new approver after an administrator reassigns a step. */
+export async function notifyReassigned(ticketId: string, userId: string) {
+  try {
+    const t = await summary(ticketId);
+    if (!t) return;
+    await send(t, { to: await emails([userId]), subject: "Approval needed", heading: "An approval was assigned to you", intro: "An administrator assigned this request to you for a decision." });
+  } catch (e) {
+    console.error("[DoA email]", e);
+  }
+}
+
+/** Tell the alternates when an approver's away dates start. Each absence is announced once. */
+export async function sendDueAwayNotices() {
+  try {
+    const due = await query<{ userId: string; name: string; fromDate: string; toDate: string }>(
+      `UPDATE doa_absences a SET notified_at = now() FROM users u
+       WHERE u.id = a.user_id AND a.notified_at IS NULL AND current_date BETWEEN a.from_date AND a.to_date
+       RETURNING a.user_id, COALESCE(u.name, u.email) AS name, to_char(a.from_date, 'DD Mon YYYY') AS from_date, to_char(a.to_date, 'DD Mon YYYY') AS to_date`
     );
+    for (const absence of due) await tellAlternates(absence);
+  } catch (e) {
+    console.error("[DoA away email]", e);
+  }
+}
+
+async function tellAlternates(absence: { userId: string; name: string; fromDate: string; toDate: string }) {
+  // each alternate of the positions this person mainly holds, with the positions and waiting requests they cover
+  const alternates = await query<{ email: string; positions: string; waiting: number }>(
+    `SELECT u.email, string_agg(DISTINCT p.label, ', ') AS positions,
+       (SELECT count(DISTINCT s.ticket_id)::int FROM ticket_approval_steps s JOIN tickets t ON t.id = s.ticket_id
+         WHERE s.state = 'ACTIVE' AND t.status = 'PENDING_DOA_APPROVAL' AND s.assignee_ids[1] = $1 AND u.id = ANY(s.assignee_ids)) AS waiting
+     FROM doa_position_holders mine
+     JOIN doa_position_holders other ON other.position_code = mine.position_code AND other.is_alternate AND other.active
+       AND other.scope_value IS NOT DISTINCT FROM mine.scope_value AND other.user_id <> mine.user_id
+     JOIN doa_positions p ON p.code = mine.position_code
+     JOIN users u ON u.id = other.user_id AND u.status = true
+     WHERE mine.user_id = $1 AND mine.active AND NOT mine.is_alternate
+     GROUP BY u.id, u.email`,
+    [absence.userId]
+  );
+  for (const a of alternates) {
+    const { text, html } = layout(
+      `${absence.name} is away`,
+      `You are the alternate, so you can approve in their place until ${absence.toDate}.`,
+      [["Away", `${absence.fromDate} to ${absence.toDate}`], ["You cover", a.positions], ["Waiting now", a.waiting === 0 ? "Nothing" : `${a.waiting} request${a.waiting > 1 ? "s" : ""}`]],
+      `${appBaseUrl()}/inbox`,
+      "Open your inbox",
+      "Open your inbox"
+    );
+    await sendPlatformEmail({ to: [a.email], subject: `Procurement · You are covering for ${absence.name} until ${absence.toDate}`, text, html });
+  }
+}
+
+/** Tell whoever needs to know where the request now stands. `progress` also keeps the requester posted after an approval. */
+export async function notifyFlow(ticketId: string, progress = false) {
+  try {
+    const t = await summary(ticketId);
     if (!t) return;
     if (t.status === "PENDING_DOA_APPROVAL") {
       const steps = await query<{ assigneeIds: string[]; kind: string }>(
@@ -81,13 +163,7 @@ export async function notifyFlow(ticketId: string, progress = false) {
         let to = await emails(away.length > 0 ? step.assigneeIds : step.assigneeIds.slice(0, 1));
         // the main holder cannot be reached (disabled): tell the alternates
         if (to.length === 0) to = await emails(step.assigneeIds);
-        const board = step.kind === "BOARD_WAIT";
-        await send(t, {
-          to,
-          subject: board ? "Board resolution needed" : "Approval needed",
-          heading: board ? "Upload the Board resolution" : "Your approval is needed",
-          intro: board ? "Attach the Board resolution to this request, then confirm it." : "A procurement request is waiting for your decision.",
-        });
+        await send(t, { to, ...(await ask(ticketId, step.assigneeIds, step.kind === "BOARD_WAIT")) });
       }
       if (progress) await send(t, { to: [t.requesterEmail], subject: "Progress", heading: "Your request moved forward", intro: "An approval was recorded. The route below shows where it is now." });
     } else if (t.status === "RETURNED_FOR_DETAILS") {

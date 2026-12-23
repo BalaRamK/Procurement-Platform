@@ -66,3 +66,16 @@ html[data-ui="doa"] [data-env-banner] { min-height: 32px; }
 
 /* the admin menu and breadcrumbs replace the older screens' "Back to" links */
 html[data-ui="doa"] .old-back { display: none; }
+
+/* add and edit user: one narrow card, sections divided by lines, compact choices (the side summary repeats the form) */
+html[data-ui="doa"] .q-form { display: block; max-width: 720px; }
+html[data-ui="doa"] .q-aside { display: none; }
+html[data-ui="doa"] .q-stack { display: flex; flex-direction: column; gap: 0; background: #fff; border: 1px solid #DCDFE6; border-radius: 8px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); padding: 0 20px 20px; }
+html[data-ui="doa"] .q-stack > :not([hidden]) ~ :not([hidden]) { margin: 0; }
+html[data-ui="doa"] .q-stack > .q-section { background: none; border: 0; border-bottom: 1px solid #DCDFE6; border-radius: 0; box-shadow: none; backdrop-filter: none; padding: 20px 0; }
+html[data-ui="doa"] .q-stack > :not(.q-section):not([hidden]) { margin-top: 16px; }
+html[data-ui="doa"] .q-option { border: 1px solid #DCDFE6; border-radius: 6px; background: #fff; color: #050404; box-shadow: none; padding: 10px 12px; }
+html[data-ui="doa"] .q-option:hover { border-color: #8A91A0; }
+html[data-ui="doa"] .q-option:has(input:checked) { border-color: #050404; background: #F7F8FA; }
+html[data-ui="doa"] .q-option p + p { margin-top: 2px; color: #566074; font-size: 12.5px; opacity: 1; }
+html[data-ui="doa"] .q-option input { accent-color: #050404; }

@@ -9,6 +9,8 @@ const nextConfig = {
   // The app does not use next/image. Turning the optimizer off removes the /_next/image endpoint, whose
   // remote code execution advisories are only fixed in Next.js 15.5 and later.
   images: { unoptimized: true },
+  // runs src/instrumentation.ts (the hourly away-notice check); the current version is left as it is
+  ...(process.env.DOA_ENABLED === "true" ? { experimental: { instrumentationHook: true } } : {}),
 };
 
 export default nextConfig;

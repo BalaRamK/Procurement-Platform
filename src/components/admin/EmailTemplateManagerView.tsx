@@ -107,6 +107,58 @@ function formatTimestamp(iso: string) {
   return new Date(iso).toLocaleString();
 }
 
+const NEW_LOOK = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+
+function TemplateTable({ templates, total, loading, search, onSearch, group, onGroup, status, onStatus, onAdd, onEdit, onDelete }: {
+  templates: EmailTemplate[]; total: number; loading: boolean;
+  search: string; onSearch: (v: string) => void; group: string; onGroup: (v: string) => void; status: string; onStatus: (v: string) => void;
+  onAdd: () => void; onEdit: (t: EmailTemplate) => void; onDelete: (id: string) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <input type="search" aria-label="Search templates" placeholder="Search name, subject or text" className="input-base !w-full sm:!w-80" value={search} onChange={(e) => onSearch(e.target.value)} />
+        <select aria-label="Group" className="input-base !w-auto" value={group} onChange={(e) => onGroup(e.target.value)}>
+          <option value="all">All groups</option>
+          <option value="workflow">Workflow</option>
+          <option value="reminders">Reminders</option>
+          <option value="collaboration">Collaboration</option>
+        </select>
+        <select aria-label="Status" className="input-base !w-auto" value={status} onChange={(e) => onStatus(e.target.value)}>
+          <option value="all">All statuses</option>
+          <option value="enabled">Enabled</option>
+          <option value="disabled">Disabled</option>
+        </select>
+        <span className="text-[13px] text-[#566074]">{templates.length} of {total}</span>
+        <button type="button" onClick={onAdd} className="btn-primary ml-auto">Add template</button>
+      </div>
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[600px] table-fixed text-left">
+          <thead>
+            <tr className="border-b border-[#DCDFE6]">
+              <th scope="col" className="w-[42%] px-5">Template</th><th scope="col" className="w-[28%] px-3">Sent when</th><th scope="col" className="w-[104px] px-3">Status</th><th scope="col" className="w-[140px] px-5"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {templates.map((t) => (
+              <tr key={t.id} className="border-b border-[#DCDFE6] last:border-b-0">
+                <td className="px-5 py-2.5"><span className="block font-medium">{t.name}</span><span className="block truncate text-[12.5px] text-[#566074]" title={t.subjectTemplate}>{t.subjectTemplate}</span></td>
+                <td className="break-words px-3 py-2.5"><span className="block">{TRIGGER_LABEL_BY_VALUE.get(t.trigger) ?? t.trigger}</span><span className="block text-[12.5px] text-[#566074]">{formatTimeline(t)}</span></td>
+                <td className="px-3 py-2.5"><Pill tone={t.enabled ? "success" : "neutral"}>{t.enabled ? "Enabled" : "Disabled"}</Pill></td>
+                <td className="whitespace-nowrap px-5 py-2.5 text-right">
+                  <button type="button" onClick={() => onEdit(t)} className="q-link min-h-8">Edit</button>
+                  <button type="button" onClick={() => onDelete(t.id)} className="ml-4 min-h-8 font-medium text-[#B42318]">Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {templates.length === 0 && <p className="px-5 py-8 text-center text-[#566074]">{loading ? "Loading..." : total === 0 ? "No templates yet." : "No templates match."}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function EmailTemplateManagerView({ initialTab = "templates" }: { initialTab?: AdminTab }) {
   const router = useRouter();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
@@ -384,26 +436,30 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300">Email admin</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Templates, delivery, and diagnostics</h2>
-          <p className="mt-2 max-w-3xl text-sm text-slate-500 dark:text-slate-200">
-            Keep template content, SMTP settings, and email logs separate so the page is easier to scan and maintain.
-          </p>
+      {!NEW_LOOK && (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300">Email admin</p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Templates, delivery, and diagnostics</h2>
+            <p className="mt-2 max-w-3xl text-sm text-slate-500 dark:text-slate-200">
+              Keep template content, SMTP settings, and email logs separate so the page is easier to scan and maintain.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <TabBar tabs={templateTabs} activeId={activeTab} onChange={(id) => setActiveTab(id as AdminTab)} />
 
       {activeTab === "templates" ? (
         <div className="space-y-6">
+          {!NEW_LOOK && (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <MetricCard label="Templates" value={templates.length} hint="Saved templates" />
             <MetricCard label="Enabled" value={templateStats.enabled} hint="Ready to send" tone="success" />
             <MetricCard label="Workflow" value={templateStats.workflow} hint="Stage movement emails" tone="info" />
             <MetricCard label="Reminders" value={templateStats.reminders} hint="Follow-up messages" tone="warning" />
           </div>
+          )}
 
           {formOpen ? (
             <SectionCard
@@ -593,6 +649,15 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
             </SectionCard>
           ) : null}
 
+          {NEW_LOOK ? (
+            <TemplateTable
+              templates={filteredTemplates} total={templates.length} loading={loading}
+              search={templateQuery} onSearch={setTemplateQuery}
+              group={templateGroupFilter} onGroup={(v) => setTemplateGroupFilter(v as TemplateGroupFilter)}
+              status={templateStatusFilter} onStatus={(v) => setTemplateStatusFilter(v as TemplateStatusFilter)}
+              onAdd={openAdd} onEdit={openEdit} onDelete={handleDelete}
+            />
+          ) : (
           <SectionCard
             title="Template library"
             description="Search the template library, narrow by group, and edit or delete templates from a compact card list."
@@ -741,6 +806,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
               </div>
             )}
           </SectionCard>
+          )}
         </div>
       ) : null}
       {activeTab === "delivery" ? (

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { queryOne } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 import { withBase } from "@/lib/base-path";
 import { actionText, listTickets, loadExtras, loadRoute, type LineItem } from "@/lib/doa/views";
 import type { SplitFlag } from "@/lib/doa/split";
 import { DecisionButtons } from "@/components/doa/DecisionButtons";
+import { ReassignStep } from "@/components/doa/ReassignStep";
 import { RouteStrip } from "@/components/doa/RouteStrip";
 import { Tabs } from "@/components/doa/Tabs";
 import { Icon, longDate, money, shortStep, words } from "@/components/doa/ui";
@@ -14,7 +15,7 @@ import { AttachmentList } from "./AttachmentList";
 import { TicketComments } from "./TicketComments";
 
 type Props = {
-  ticketId: string; userId: string; l1Skipped: boolean; canUpload: boolean; canDeleteFiles: boolean; facts: [string, string][];
+  ticketId: string; userId: string; isAdmin: boolean; l1Skipped: boolean; canUpload: boolean; canDeleteFiles: boolean; facts: [string, string][];
   rejection: { by: string | null; stage: string | null; remarks: string } | null; quote: string | null; actions: React.ReactNode; actionsAreUrgent: boolean;
 };
 
@@ -48,7 +49,7 @@ function Items({ items, currency, full }: { items: LineItem[]; currency: string;
 }
 
 /** One request in the new design. The page has already checked that this person may see it. */
-export async function RequestView({ ticketId, userId, l1Skipped, canUpload, canDeleteFiles, facts, rejection, quote, actions, actionsAreUrgent }: Props) {
+export async function RequestView({ ticketId, userId, isAdmin, l1Skipped, canUpload, canDeleteFiles, facts, rejection, quote, actions, actionsAreUrgent }: Props) {
   // access was decided by the page, so this only loads the row
   const [t] = await listTickets({ id: userId, role: "SUPER_ADMIN", team: null }, "$1::uuid IS NOT NULL", { id: ticketId }, undefined, 1);
   if (!t) notFound();
@@ -64,6 +65,14 @@ export async function RequestView({ ticketId, userId, l1Skipped, canUpload, canD
     ...(t.flow === 2 ? ([["Expense head", more?.head ?? "Not set"], ["Budget", more?.budget ? words(more.budget) : "Not set"], ["Legal documents", more?.legal ? "Yes" : "No"]] as [string, string][]) : []),
     ...facts,
   ];
+  // an administrator may move an undecided step to someone else, but never on their own request
+  const reassignable = isAdmin && t.status === "PENDING_DOA_APPROVAL" && t.requesterId !== userId;
+  const [openSteps, people] = reassignable ? await Promise.all([
+    query<{ key: string; label: string; holder: string | null }>(
+      `SELECT s.step_key AS key, s.label, COALESCE(u.name, u.email) AS holder FROM ticket_approval_steps s LEFT JOIN users u ON u.id = s.assignee_ids[1]
+       WHERE s.ticket_id = $1 AND s.state IN ('ACTIVE','WAITING') ORDER BY s.seq`, [ticketId]),
+    query<{ id: string; name: string }>("SELECT id, COALESCE(name || ' (' || email || ')', email) AS name FROM users WHERE status = true ORDER BY name NULLS LAST, email"),
+  ]) : [[], []];
   const events = extras.activity.map((a) => ({ id: a.id, who: a.who, text: actionText(a.action), remarks: a.remarks, at: new Date(a.at).toISOString() }));
   const activity = <TicketComments ticketId={ticketId} events={events} />;
   const factsCard = (
@@ -99,6 +108,7 @@ export async function RequestView({ ticketId, userId, l1Skipped, canUpload, canD
       ) : route.remarks && <div role="status" className="rounded-md bg-[#FEE8E6] px-4 py-3 text-[13.5px] text-[#B42318]"><p className="font-semibold">Sent back for details</p><p>{route.remarks}</p></div>}
       {quote && <p className="rounded-md bg-[#FFF3DB] px-4 py-3 text-[13.5px] text-[#8A5300]">{quote}</p>}
       <section className="card p-4"><RouteStrip route={route} /></section>
+      {openSteps.length > 0 && <ReassignStep ticketId={ticketId} steps={openSteps} people={people} />}
       {canEdit && <Link className="btn-primary" href={`/requests/${ticketId}/edit`}>{t.status === "DRAFT" ? "Finish and submit" : "Correct and resubmit"}</Link>}
       {actions && actionsAreUrgent && <section className="card p-5 md:max-w-xl"><h2 className="mb-3">Next action</h2>{actions}</section>}
 

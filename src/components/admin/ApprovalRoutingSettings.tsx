@@ -104,6 +104,11 @@ export function ApprovalRoutingSettings({ rows }: { rows: TeamRoutingRow[] }) {
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
           {saving ? "Saving..." : "Save changes"}
         </button>
+        {process.env.NEXT_PUBLIC_DOA_ENABLED === "true" && (
+          <button type="button" onClick={() => { setSkipTeams(savedTeams); setMessage(null); }} disabled={saving || !dirty} className="btn-secondary disabled:opacity-50">
+            Cancel
+          </button>
+        )}
         {message && (
           <p role="status" className={`text-sm ${message.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-300"}`}>
             {message.text}

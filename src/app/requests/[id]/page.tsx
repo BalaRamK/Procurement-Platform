@@ -329,6 +329,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       <RequestView
         ticketId={ticket.id}
         userId={session.user.id}
+        isAdmin={activeRole === "SUPER_ADMIN"}
         l1Skipped={!!ticket.l1Skipped}
         canUpload={canUploadAttachments || isStepAssignee}
         canDeleteFiles={(isRequester || isOwn) && (ticket.status === "DRAFT" || ticket.status === "RETURNED_FOR_DETAILS")}

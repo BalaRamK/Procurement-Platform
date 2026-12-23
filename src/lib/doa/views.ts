@@ -183,7 +183,7 @@ export async function loadExtras(ticketId: string) {
 
 const ACTION_TEXT: Record<string, string> = {
   submit: "submitted the request", submitted: "submitted the request", approved: "approved", rejected: "rejected the request", returned: "sent it back for details",
-  resubmitted: "corrected and resubmitted", reraised: "raised it again", l1_skipped: "submitted, L1 skipped", order_placed: "placed the order",
+  resubmitted: "corrected and resubmitted", reassigned: "changed who approves", reraised: "raised it again", l1_skipped: "submitted, L1 skipped", order_placed: "placed the order",
   mark_delivered: "marked it delivered", confirm_receipt: "confirmed receipt",
 };
 export const actionText = (action: string) => ACTION_TEXT[action] ?? action.replace(/_/g, " ");

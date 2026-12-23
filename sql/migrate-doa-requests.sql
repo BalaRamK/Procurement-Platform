@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS ticket_approval_steps (
 );
 CREATE INDEX IF NOT EXISTS ticket_approval_steps_active ON ticket_approval_steps USING GIN (assignee_ids) WHERE state = 'ACTIVE';
 
+-- Set when an administrator hands a step to someone else; holder changes leave such a step alone.
+ALTER TABLE ticket_approval_steps ADD COLUMN IF NOT EXISTS reassigned_by UUID REFERENCES users(id) ON DELETE SET NULL;
+
 -- Away dates: while a position's main holder is away, their alternate is told about waiting requests.
 CREATE TABLE IF NOT EXISTS doa_absences (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -40,6 +43,9 @@ CREATE TABLE IF NOT EXISTS doa_absences (
   to_date DATE NOT NULL CHECK (to_date >= from_date),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- When the alternates were told that this absence had started.
+ALTER TABLE doa_absences ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 
 -- Who besides Super Admins may open Insights (reports).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS insights_access BOOLEAN NOT NULL DEFAULT false;

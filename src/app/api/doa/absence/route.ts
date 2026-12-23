@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { query } from "@/lib/db";
 import { doaFailure, doaUser } from "@/lib/doa/http";
+import { sendDueAwayNotices } from "@/lib/doa/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
   }
   try {
     await query("INSERT INTO doa_absences (user_id, from_date, to_date) VALUES ($1,$2,$3)", [user.id, parsed.data.from, parsed.data.to]);
+    // an absence that has already started is announced now; later ones by the hourly check (instrumentation.ts)
+    await sendDueAwayNotices();
     return NextResponse.json({ ok: true });
   } catch (e) {
     return doaFailure(e);
