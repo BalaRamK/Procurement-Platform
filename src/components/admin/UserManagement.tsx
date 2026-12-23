@@ -5,6 +5,8 @@ import { useState } from "react";
 import Link from "next/link";
 import type { User, UserRole, TeamName } from "@/types/db";
 import { asRolesArray } from "@/types/db";
+import { Icon } from "@/components/doa/ui";
+import { Chip } from "@/components/ui/StatusBadge";
 
 type UserManagementProps = {
   users: (Pick<User, "id" | "email" | "profileName" | "name" | "roles" | "team" | "status" | "productionStatusAccess">)[];
@@ -140,6 +142,42 @@ export function UserManagement({ users: initialUsers, roleLabels, currentUserId,
     setRoleFilter("all");
     setTeamFilter("all");
     setStatusFilter("all");
+  }
+
+  if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-[320px]"><span className="pointer-events-none absolute left-3 top-3 text-[#566074]"><Icon name="search" /></span><input type="search" aria-label="Search people" placeholder="Name, email, role or team" value={search} onChange={(e) => setSearch(e.target.value)} className="input-base !pl-9" /></div>
+          <select aria-label="Team" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value as TeamName | "all" | "none")} className="input-base !w-auto"><option value="all">All teams</option><option value="none">No team</option>{TEAMS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+          <select aria-label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as UserRole | "all")} className="input-base !w-auto"><option value="all">All roles</option>{ROLES.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}</select>
+          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")} className="input-base !w-auto"><option value="all">Any status</option><option value="active">Enabled</option><option value="inactive">Disabled</option></select>
+          {hasActiveFilters && <button type="button" onClick={resetFilters} className="q-link text-[13.5px]">Clear</button>}
+          <span className="ml-auto text-[13px] text-[#566074]">{visibleUsers.length} of {users.length}</span>
+        </div>
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[860px]">
+            <caption className="sr-only">Users</caption>
+            <thead><tr className="border-b border-[#DCDFE6] text-left">{["User", "Team", "Roles", "Status", ""].map((h, i) => <th key={i} scope="col" className="px-5">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
+            <tbody>
+              {visibleUsers.map((u) => {
+                const roles = asRolesArray(u.roles);
+                return (
+                  <tr key={u.id} className="border-b border-[#DCDFE6] last:border-b-0">
+                    <td className="px-5 py-2.5"><span className="block font-medium">{u.name ?? u.email}{u.profileName && u.profileName !== "Default" ? <span className="font-normal text-[#566074]"> · {u.profileName}</span> : null}</span><span className="block text-[12.5px] text-[#566074]">{u.email}</span></td>
+                    <td className="px-5 py-2.5">{showTeam(roles) && u.team ? TEAM_LABELS[u.team] : <span className="text-[#566074]">None</span>}</td>
+                    <td className="px-5 py-2.5"><span className="flex flex-wrap gap-1.5">{[...roles.map((r) => roleLabels[r]), ...(u.productionStatusAccess ? ["Production status"] : [])].map((r) => <span key={r} className="rounded bg-[#ECEEF2] px-2 py-0.5 text-xs font-medium text-[#2B2F3A]">{r}</span>)}</span></td>
+                    <td className="px-5 py-2.5"><button type="button" disabled={!!updating} onClick={() => toggleStatus(u.id, !u.status)} title={u.status ? "Disable this user" : "Enable this user"} aria-label={`${u.status ? "Enabled" : "Disabled"}. Change for ${u.name ?? u.email}`}><Chip tone={u.status ? "green" : "grey"}>{u.status ? "Enabled" : "Disabled"}</Chip></button></td>
+                    <td className="whitespace-nowrap px-5 py-2.5 text-right"><Link href={`/admin/users/${u.id}/edit`} className="q-link" aria-label={`Edit ${u.name ?? u.email}`}>Edit</Link>{currentUserId !== u.id && <button type="button" disabled={!!deleting} onClick={() => deleteUser(u.id)} aria-label={`Delete ${u.name ?? u.email}`} className="ml-4 text-[#B42318] hover:underline">{deleting === u.id ? "Deleting…" : "Delete"}</button>}</td>
+                  </tr>
+                );
+              })}
+              {visibleUsers.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-[#566074]">No one matches.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
   }
 
   return (

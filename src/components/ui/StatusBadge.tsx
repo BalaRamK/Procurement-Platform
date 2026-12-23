@@ -37,6 +37,25 @@ const STATUS_ICON: Record<string, string> = {
   RETURNED_FOR_DETAILS: "↩",
 };
 
+// The new design: one flat chip with a dot, coloured by what the status means.
+const TONE: Record<string, [string, string]> = {
+  grey: ["bg-[#ECEEF2] text-[#566074]", "bg-[#8A91A0]"],
+  amber: ["bg-[#FFF3DB] text-[#8A5300]", "bg-[#D98A00]"],
+  blue: ["bg-[#E8EEFC] text-[#1E4FBF]", "bg-[#1E4FBF]"],
+  teal: ["bg-[#DDF3F1] text-[#0B5F59]", "bg-[#0F7F77]"],
+  green: ["bg-[#E1F4E8] text-[#17663A]", "bg-[#17663A]"],
+  red: ["bg-[#FEE8E6] text-[#B42318]", "bg-[#B42318]"],
+};
+const STATUS_TONE: Record<string, string> = {
+  DRAFT: "grey", CLOSED: "grey", RETURNED_FOR_DETAILS: "red", REJECTED: "red", ASSIGNED_TO_PRODUCTION: "blue", ORDER_PLACED: "blue",
+  DELIVERED_TO_REQUESTER: "teal", CONFIRMED_BY_REQUESTER: "green",
+};
+
+export function Chip({ tone, children }: { tone: string; children: React.ReactNode }) {
+  const [chip, dot] = TONE[tone] ?? TONE.grey;
+  return <span className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium ${chip}`}><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />{children}</span>;
+}
+
 export function StatusBadge({
   status,
   label,
@@ -44,6 +63,9 @@ export function StatusBadge({
   status: string;
   label?: string;
 }) {
+  if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
+    return <Chip tone={STATUS_TONE[status] ?? (status.startsWith("PENDING_") ? "amber" : "grey")}>{label ?? (status === "DRAFT" ? "Draft" : status === "RETURNED_FOR_DETAILS" ? "Sent back" : STATUS_LABELS[status] ?? status)}</Chip>;
+  }
   const className = STATUS_STYLES[status] ?? "bg-slate-400/20 text-slate-700 border-slate-300/40 dark:bg-slate-500/25 dark:text-slate-200 dark:border-slate-400/40";
   const displayLabel = label ?? STATUS_LABELS[status] ?? status;
   const icon = STATUS_ICON[status];

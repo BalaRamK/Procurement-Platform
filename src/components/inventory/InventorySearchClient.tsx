@@ -2,6 +2,8 @@
 import { apiFetch } from "@/lib/base-path";
 
 import { useState } from "react";
+import { Icon, money } from "@/components/doa/ui";
+import { Chip } from "@/components/ui/StatusBadge";
 import { parseBulkUploadRows, type BulkUploadLineItem } from "@/lib/bulk-upload";
 import { getBulkTemplateRows, INVENTORY_SEARCH_EXPORT_HEADERS } from "@/lib/bulk-template";
 
@@ -62,6 +64,7 @@ async function downloadWorkbook(filename: string, rows: unknown[][], sheetName: 
 }
 
 export function InventorySearchClient() {
+  const [mode, setMode] = useState<"single" | "bulk">("single");
   const [singleTerm, setSingleTerm] = useState("");
   const [singleLoading, setSingleLoading] = useState(false);
   const [singleResult, setSingleResult] = useState<ZohoResult | null>(null);
@@ -153,6 +156,56 @@ export function InventorySearchClient() {
       ]),
     ];
     void downloadWorkbook(`inventory-check-${new Date().toISOString().slice(0, 10)}.xlsx`, rows, "Inventory Check");
+  }
+
+  if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
+    const inZoho = (found: boolean | undefined) => (found === undefined ? <Chip tone="grey">Not checked</Chip> : <Chip tone={found ? "green" : "grey"}>{found ? "In Zoho" : "Not in Zoho"}</Chip>);
+    const table = (heads: string[], body: React.ReactNode) => (
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[820px] text-left">
+          <caption className="sr-only">Inventory results</caption>
+          <thead><tr className="border-b border-[#DCDFE6]">{heads.map((h) => <th key={h} scope="col" className="px-5">{h}</th>)}</tr></thead>
+          <tbody>{body}</tbody>
+        </table>
+      </div>
+    );
+    const r = singleResult;
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1>Inventory</h1>
+          <div className="q-switch" role="group" aria-label="Search type">
+            <button type="button" aria-pressed={mode === "single"} onClick={() => setMode("single")}>Single item search</button>
+            <button type="button" aria-pressed={mode === "bulk"} onClick={() => setMode("bulk")}>Bulk inventory check</button>
+          </div>
+        </div>
+        {mode === "single" ? (
+          <>
+            <form className="flex flex-wrap gap-2.5" onSubmit={(e) => { e.preventDefault(); void searchSingle(); }}>
+              <div className="relative min-w-0 flex-1 sm:max-w-[520px]"><span className="pointer-events-none absolute left-3 top-3 text-[#566074]"><Icon name="search" /></span><input type="search" aria-label="Item name or SKU" placeholder="Item name or SKU" value={singleTerm} onChange={(e) => setSingleTerm(e.target.value)} className="input-base !pl-9" /></div>
+              <button type="submit" className="btn-primary" disabled={singleLoading || !singleTerm.trim()}>{singleLoading ? "Searching…" : "Search"}</button>
+            </form>
+            {r?.found && table(["Item", "SKU", "Description", "Rate", "Zoho"], (
+              <tr><td className="px-5 py-3 font-medium">{r.itemName ?? r.name ?? r.componentName ?? "Unnamed item"}</td><td className="px-5 py-3 font-mono !text-xs">{r.sku}</td><td className="px-5 py-3 text-[#566074]">{r.description}</td><td className="whitespace-nowrap px-5 py-3 tabular-nums">{r.rate == null ? "" : money(r.rate)}{r.unit ? ` / ${r.unit}` : ""}</td><td className="px-5 py-3">{inZoho(true)}</td></tr>
+            ))}
+            {r && !r.found && <div role="status" className="card flex flex-wrap items-center gap-3 p-5">{!r.error && inZoho(false)}<p>{r.error ?? r.message ?? "No matching item was found."}</p></div>}
+            {!r && !singleLoading && <p className="text-[#566074]">Search Zoho by item name or SKU. This page only looks things up; it changes nothing.</p>}
+          </>
+        ) : (
+          <>
+            <section className="card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3"><p>Upload an Excel list to see which items are already in Zoho.</p><button type="button" className="btn-secondary" onClick={() => void downloadWorkbook("inventory-search-template.xlsx", getBulkTemplateRows(), "Template")}>Download template</button></div>
+              <input type="file" aria-label="Excel list" accept=".xlsx,.xls" onChange={(e) => { const file = e.target.files?.[0]; if (file) void parseExcel(file); }} className="block w-full rounded-lg border border-dashed border-[#C3C8D2] bg-[#F7F8FA] p-4 text-[13px]" />
+              {bulkStatus && <p role="status" className="text-[13.5px] text-[#566074]">{bulkStatus}</p>}
+              <div className="flex flex-wrap gap-2.5"><button type="button" className="btn-primary" disabled={bulkRows.length === 0 || bulkChecking} onClick={checkBulk}>{bulkChecking ? "Checking…" : "Check in Zoho"}</button><button type="button" className="btn-secondary" disabled={bulkRows.length === 0} onClick={exportChecked}>Download checked list</button></div>
+            </section>
+            {bulkRows.length > 0 && table(["No.", "Item", "BOM ID", "Qty", "Zoho", "Zoho item"], bulkRows.map((row, i) => (
+              <tr key={`${row.slNo}-${i}`} className="border-b border-[#DCDFE6] last:border-b-0"><td className="px-5 py-3 text-[#566074]">{row.slNo}</td><td className="px-5 py-3 font-medium">{row.componentName}</td><td className="px-5 py-3 font-mono !text-xs">{row.bomId}</td><td className="px-5 py-3 tabular-nums">{row.quantity}</td><td className="px-5 py-3">{inZoho(row.zohoAvailable)}</td><td className="px-5 py-3">{row.zohoItemName}</td></tr>
+            )))}
+          </>
+        )}
+      </div>
+    );
   }
 
   return (

@@ -6,18 +6,63 @@
 @font-face { font-family: "QNu Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("./fonts/jetbrains-mono-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* The new version's look (docs/UI-REFRESH-PLAN.md). Everything is scoped to html[data-ui="doa"]; :where() adds no
    specificity, so utility classes still win. */
-html[data-ui="doa"] body { background: #EDEEF2; color: #050404; font-family: "QNu Inter", Inter, "Segoe UI", Arial, sans-serif; }
+html[data-ui="doa"] body { background: #EDEEF2; color: #050404; font: 400 14px/1.5 "QNu Inter", Inter, "Segoe UI", Arial, sans-serif; }
 html[data-ui="doa"] body::before { content: none; }
-:where(html[data-ui="doa"]) h1, :where(html[data-ui="doa"]) h2 { font-family: "QNu DM Sans", "QNu Inter", "Segoe UI", sans-serif; }
-:where(html[data-ui="doa"]) .font-mono { font-family: "QNu Mono", ui-monospace, monospace; }
-html[data-ui="doa"] .card, html[data-ui="doa"] .card-elevated { background: #fff; border: 1px solid #D5D8E0; border-radius: 6px; box-shadow: none; backdrop-filter: none; }
-html[data-ui="doa"] .card-header { background: #fff; box-shadow: none; backdrop-filter: none; }
-html[data-ui="doa"] .glass-panel { box-shadow: none; backdrop-filter: none; border-radius: 6px; }
-html[data-ui="doa"] .input-base, html[data-ui="doa"] .input-base:focus { background: #fff; border: 1px solid #737B8C; border-radius: 6px; box-shadow: none; backdrop-filter: none; }
-html[data-ui="doa"] .input-base::placeholder { color: #8A91A0; }
-html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-secondary, html[data-ui="doa"] .btn-danger, html[data-ui="doa"] .btn-success { border-radius: 6px; box-shadow: none; backdrop-filter: none; min-height: 40px; }
+
+/* type */
+html[data-ui="doa"] h1, html[data-ui="doa"] h2, html[data-ui="doa"] h3, html[data-ui="doa"] .q-figure { font-family: "QNu DM Sans", "QNu Inter", "Segoe UI", sans-serif; font-weight: 500; letter-spacing: -.02em; color: #050404; }
+html[data-ui="doa"] h1 { font-size: 28px; line-height: 1.2; }
+html[data-ui="doa"] h2 { font-size: 18px; line-height: 1.35; }
+html[data-ui="doa"] h3 { font-size: 15px; }
+html[data-ui="doa"] .q-figure { font-variant-numeric: tabular-nums; line-height: 1.15; }
+html[data-ui="doa"] .font-mono { font-family: "QNu Mono", ui-monospace, monospace; }
+/* the older screens label everything in tracked capitals; the new look uses plain sentence case */
+html[data-ui="doa"] .uppercase { text-transform: none; letter-spacing: 0; }
+
+/* surfaces */
+html[data-ui="doa"] .card, html[data-ui="doa"] .card-elevated { background: #fff; border: 1px solid #DCDFE6; border-radius: 8px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); backdrop-filter: none; }
+html[data-ui="doa"] .card-header { background: #fff; border-color: #DCDFE6; box-shadow: none; backdrop-filter: none; }
+html[data-ui="doa"] .glass-panel { background: #F7F8FA; border-color: #DCDFE6; box-shadow: none; backdrop-filter: none; border-radius: 6px; }
+html[data-ui="doa"] [class*="border-white/"]:not(.q-dark *) { border-color: #DCDFE6; }
+html[data-ui="doa"] [class*="divide-white/"] > * + * { border-color: #DCDFE6; }
+html[data-ui="doa"] .table-row-glass:hover { background: #F7F8FA; }
+
+/* tables */
+html[data-ui="doa"] thead th { background: #F7F8FA; color: #566074; font-size: 12px; font-weight: 600; padding-top: 10px; padding-bottom: 10px; white-space: nowrap; }
+html[data-ui="doa"] thead th button { font-size: 12px; }
+html[data-ui="doa"] tbody td { font-size: 13.5px; }
+
+/* controls */
+html[data-ui="doa"] .input-base, html[data-ui="doa"] .input-base:focus { min-height: 40px; padding: 8px 12px; background-color: #fff; border: 1px solid #C3C8D2; border-radius: 6px; box-shadow: none; backdrop-filter: none; font-size: 14px; color: #050404; }
+html[data-ui="doa"] .input-base:hover { border-color: #8A91A0; }
+html[data-ui="doa"] .input-base::placeholder { color: #6B7383; }
+html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-secondary, html[data-ui="doa"] .btn-danger, html[data-ui="doa"] .btn-success { min-height: 40px; padding: 0 16px; gap: 8px; border-radius: 6px; box-shadow: none; backdrop-filter: none; font-weight: 500; white-space: nowrap; }
 html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-success { background: #F76641; border: 1px solid #F76641; color: #050404; }
-html[data-ui="doa"] .btn-primary:hover:not(:disabled), html[data-ui="doa"] .btn-success:hover:not(:disabled) { background: #E9552F; }
-html[data-ui="doa"] .btn-secondary { background: #fff; border: 1px solid #737B8C; color: #050404; }
-html[data-ui="doa"] .btn-danger { background: #fff; border: 1px solid #B42318; color: #B42318; }
+html[data-ui="doa"] .btn-primary:hover:not(:disabled), html[data-ui="doa"] .btn-success:hover:not(:disabled) { background: #E9552F; border-color: #E9552F; }
+html[data-ui="doa"] .btn-secondary { background: #fff; border: 1px solid #C3C8D2; color: #050404; }
+html[data-ui="doa"] .btn-secondary:hover:not(:disabled) { background: #F7F8FA; border-color: #8A91A0; }
+html[data-ui="doa"] .btn-danger { background: #fff; border: 1px solid #F1B7B1; color: #B42318; }
+html[data-ui="doa"] .btn-danger:hover:not(:disabled) { background: #FEE8E6; }
+html[data-ui="doa"] .q-link { color: #B8360F; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+
+/* filter chips and the List/Board style switch */
+.q-filter { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid #C3C8D2; border-radius: 6px; background: #fff; color: #2B2F3A; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.q-filter:hover { border-color: #8A91A0; }
+.q-filter[aria-current], .q-filter[aria-pressed="true"] { background: #050404; border-color: #050404; color: #fff; }
+.q-switch { display: inline-flex; padding: 2px; border-radius: 6px; background: #E4E6EC; }
+.q-switch > * { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; color: #2B2F3A; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.q-switch > [aria-current], .q-switch > [aria-pressed="true"], .q-switch > [aria-selected="true"] { background: #fff; color: #050404; box-shadow: 0 1px 2px rgba(16, 24, 40, .1); }
+
+/* rows of links that scroll sideways on a phone */
+.q-row { scrollbar-width: none; }
+
 html[data-ui="doa"] :focus-visible { outline: 2px solid #B8360F; outline-offset: 2px; }
+html[data-ui="doa"] .q-dark :focus-visible { outline-color: #F76641; }
+
+/* full-height panes under the 56px bar (and the test-site strip, when it is there) */
+:root { --q-top: 56px; }
+:root:has([data-env-banner]) { --q-top: 88px; }
+html[data-ui="doa"] [data-env-banner] { min-height: 32px; }
+
+/* the admin menu and breadcrumbs replace the older screens' "Back to" links */
+html[data-ui="doa"] .old-back { display: none; }

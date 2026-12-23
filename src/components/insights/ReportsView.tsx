@@ -8,6 +8,8 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { STATUS_LABELS } from "@/lib/constants";
 import { OpenTicketsReportDownload } from "@/components/admin/OpenTicketsReportDownload";
 import { OPEN_TICKET_REPORT_HEADERS, OPEN_TICKET_REPORT_SQL, toOpenTicketReportRows, type OpenTicketReportSource } from "@/lib/open-ticket-report";
+import { InsightsView } from "./InsightsView";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { formatBytes, getAttachmentStorageUsage } from "@/lib/attachments";
 import { APPROVAL_SLA_SQL, formatApprovalDuration, normalizeApprovalSlaRows, type ApprovalSlaRow } from "@/lib/approval-sla";
 
@@ -27,6 +29,14 @@ const LIFECYCLE_ORDER = [
   "CLOSED",
   "REJECTED",
 ] as const;
+
+/** Time each approval step took on the new route: from the previous step's decision, or from the request's first submission. */
+const DOA_STEP_TIMES_SQL = `SELECT s.label, count(*)::int AS completed_count,
+  avg(EXTRACT(EPOCH FROM (s.acted_at - COALESCE(
+    (SELECT max(p.acted_at) FROM ticket_approval_steps p WHERE p.ticket_id = s.ticket_id AND p.seq < s.seq AND p.state = 'APPROVED' AND NOT (p.step_group IS NOT NULL AND p.step_group IS NOT DISTINCT FROM s.step_group)),
+    (SELECT min(a.created_at) FROM approval_logs a WHERE a.ticket_id = s.ticket_id AND a.action = 'submitted'), t.created_at))) / 3600)::float8 AS average_hours
+  FROM ticket_approval_steps s JOIN tickets t ON t.id = s.ticket_id WHERE s.state = 'APPROVED' AND s.acted_at IS NOT NULL GROUP BY s.label ORDER BY min(s.seq)`;
+const OLD_LEVEL: Record<string, string> = { "L1 Approval": "L1 manager", "Department Head": "Dept head", "Finance Approval": "Finance" };
 
 type StatusKey = (typeof LIFECYCLE_ORDER)[number];
 
@@ -56,6 +66,24 @@ export async function ReportsView() {
   const total = tickets.length;
   const closedOrRejected = (byStatus.CLOSED ?? 0) + (byStatus.REJECTED ?? 0);
   const inProgress = total - (byStatus.DRAFT ?? 0) - closedOrRejected;
+
+  if (doaEnabled()) {
+    const newRoute = await query<{ label: string; averageHours: number; completedCount: number }>(DOA_STEP_TIMES_SQL);
+    const levels = new Map<string, { hours: number; n: number }>();
+    for (const r of [...approvalSlaRows.map((r) => ({ ...r, label: OLD_LEVEL[r.label] ?? r.label })), ...newRoute]) {
+      if (r.averageHours == null || r.completedCount === 0) continue;
+      const seen = levels.get(r.label) ?? { hours: 0, n: 0 };
+      levels.set(r.label, { hours: (seen.hours * seen.n + r.averageHours * r.completedCount) / (seen.n + r.completedCount), n: seen.n + r.completedCount });
+    }
+    return (
+      <InsightsView
+        kpis={[["Total requests", String(total)], ["In progress", String(inProgress)], ["Closed or rejected", String(closedOrRejected)], ["Attachment storage", formatBytes(attachmentStorage.bytes), `${attachmentStorage.files} files`]]}
+        levels={Array.from(levels, ([label, v]) => ({ label, ...v }))}
+        statuses={LIFECYCLE_ORDER.map((s) => ({ label: s === "DRAFT" ? "Draft" : STATUS_LABELS[s] ?? s, count: byStatus[s] })).filter((s) => s.count > 0)}
+        report={openTicketReportRows}
+      />
+    );
+  }
 
   return (
     <div>

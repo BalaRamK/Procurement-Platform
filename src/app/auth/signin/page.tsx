@@ -7,6 +7,9 @@ import { apiFetch, withBase } from "@/lib/base-path";
 
 type Persona = { email: string; name: string; roles: string[]; team: string | null; positions: string[] };
 
+const doa = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+const field = doa ? "input-base mt-1.5" : "mt-1 w-full rounded-xl border border-white/10 bg-[#0f0f12] px-3 py-2.5 text-sm text-white";
+
 /** Test site only: sign in as a fake persona. Renders nothing unless the server offers a persona list (it does not on the live site). */
 function TestSignIn() {
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -34,42 +37,42 @@ function TestSignIn() {
 
   return (
     <form
-      className="mt-8 border-t border-white/10 pt-6"
+      className={doa ? "mt-6 border-t border-[#DCDFE6] pt-5" : "mt-8 border-t border-white/10 pt-6"}
       onSubmit={(e) => {
         e.preventDefault();
-        void signIn("test-login", { email, password, callbackUrl: withBase("/dashboard") });
+        void signIn("test-login", { email, password, callbackUrl: withBase(doa ? "/inbox" : "/dashboard") });
       }}
     >
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F76641]">Test site only</p>
-      <label htmlFor="persona" className="mt-3 block text-sm text-slate-300">Sign in as</label>
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F76641]" style={doa ? { color: "#B8360F" } : undefined}>Test site only</p>
+      <label htmlFor="persona" className={doa ? "mt-3 block text-[13px] font-medium" : "mt-3 block text-sm text-slate-300"}>Sign in as</label>
       <select
         id="persona"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0f0f12] px-3 py-2.5 text-sm text-white"
+        className={field}
       >
         {personas.map((p) => (
           <option key={p.email} value={p.email}>{describe(p)}</option>
         ))}
       </select>
-      <label htmlFor="test-password" className="mt-3 block text-sm text-slate-300">Test password</label>
+      <label htmlFor="test-password" className={doa ? "mt-3 block text-[13px] font-medium" : "mt-3 block text-sm text-slate-300"}>Test password</label>
       <input
         id="test-password"
         type="password"
         autoComplete="off"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0f0f12] px-3 py-2.5 text-sm text-white"
+        className={field}
       />
       {failed && (
-        <p role="alert" className="mt-3 text-sm text-red-300">
+        <p role="alert" className={doa ? "mt-3 text-sm text-[#B42318]" : "mt-3 text-sm text-red-300"}>
           Wrong password, or too many tries. Wait a few minutes and try again.
         </p>
       )}
       <button
         type="submit"
         disabled={!password}
-        className="mt-4 w-full rounded-xl border border-[#F76641] bg-[#F76641] py-2.5 text-sm font-medium text-[#050404] disabled:opacity-50"
+        className={doa ? "btn-primary mt-4 w-full" : "mt-4 w-full rounded-xl border border-[#F76641] bg-[#F76641] py-2.5 text-sm font-medium text-[#050404] disabled:opacity-50"}
       >
         Test sign-in
       </button>
@@ -79,7 +82,7 @@ function TestSignIn() {
 
 /** Where to land after sign-in: the page the user originally requested (e.g. an emailed request link), if it's a safe same-site path. */
 function getCallbackUrl() {
-  const home = withBase("/dashboard");
+  const home = withBase(doa ? "/inbox" : "/dashboard");
   try {
     const raw = new URLSearchParams(window.location.search).get("callbackUrl");
     if (!raw) return home;
@@ -93,6 +96,28 @@ function getCallbackUrl() {
 }
 
 export default function SignInPage() {
+  if (doa) {
+    return (
+      <main id="main-content" className="flex min-h-[calc(100dvh-var(--q-top)+56px)] items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[420px]">
+          <p className="q-dark flex items-center justify-between rounded-t-lg bg-[#050404] px-6 py-4 sm:px-8">
+            <span aria-label="QNu" className="q-figure flex items-center text-[18px] !font-semibold !tracking-[.22em] !text-white">Q<svg aria-hidden="true" width="17" height="10" viewBox="0 0 17 10" fill="none" stroke="#F76641" strokeWidth="1.8" className="mr-[.22em]"><path d="M0 5h15M11 1l4 4-4 4" /></svg>NU</span>
+            <span className="font-mono text-[10.5px] tracking-[.16em] text-[#8A91A0]">PROCUREMENT</span>
+          </p>
+          <div className="card !rounded-t-none p-6 sm:p-8">
+            <h1>Sign in</h1>
+            <p className="mt-1.5 text-[#566074]">Use your company account to continue.</p>
+            <button type="button" onClick={() => signIn("azure-ad", { callbackUrl: getCallbackUrl() })} className="btn-secondary mt-6 w-full !min-h-[44px]">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="#F25022" d="M0 0h7.6v7.6H0z" /><path fill="#7FBA00" d="M8.4 0H16v7.6H8.4z" /><path fill="#00A4EF" d="M0 8.4h7.6V16H0z" /><path fill="#FFB900" d="M8.4 8.4H16V16H8.4z" /></svg>
+              Sign in with Microsoft
+            </button>
+            <TestSignIn />
+            <p className="mt-6 text-[13px] text-[#566074]">Contact IT if you need access.</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
   return (
     <div className="relative z-10 flex min-h-screen items-center justify-center bg-[#0f0f12] px-4 py-8 dark:bg-[#0f0f12]">
       {/* Theme toggle: top-right */}

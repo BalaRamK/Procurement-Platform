@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { TopNav } from "@/components/layout/TopNav";
 
@@ -24,13 +25,15 @@ export function MobileLayoutShell({
   children,
 }: MobileLayoutShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
 
   // Set at build time on deployments with the DoA version switched on (see next.config.mjs).
   if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
     return (
-      <div className="relative z-10 min-h-screen">
-        <TopNav userRoles={userRoles} canViewProductionStatus={canViewProductionStatus} canViewInsights={canViewInsights} headerSlot={headerSlot} />
-        <main className="mx-auto w-full max-w-7xl px-3 py-4 pb-8 sm:px-5 sm:py-6 lg:px-6" id="main-content">{children}</main>
+      <div className="relative z-10">
+        <TopNav userEmail={userEmail} userRoles={userRoles} currentUserId={currentUserId} canViewProductionStatus={canViewProductionStatus} canViewInsights={canViewInsights} />
+        {/* the inbox and admin lay out their own panes edge to edge */}
+        <main className={pathname === "/inbox" || pathname.startsWith("/admin") ? "" : "px-4 pb-12 pt-5 sm:px-6 lg:px-8 lg:pt-7"} id="main-content">{children}</main>
       </div>
     );
   }

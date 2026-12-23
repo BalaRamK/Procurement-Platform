@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { MobileLayoutShell } from "@/components/layout/MobileLayoutShell";
 import { HeaderSearch } from "@/components/layout/HeaderSearch";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { TopBarUserEnhanced } from "@/components/layout/TopBarUserEnhanced";
 
 export default async function AdminLayout({
@@ -33,7 +35,12 @@ export default async function AdminLayout({
         </>
       }
     >
-      {children}
+      {doaEnabled() ? (
+        <div className="lg:flex">
+          <Suspense fallback={null}><AdminNav /></Suspense>
+          <div className="min-w-0 flex-1 px-4 pb-12 pt-2 sm:px-6 lg:px-8 lg:pt-7">{children}</div>
+        </div>
+      ) : children}
     </MobileLayoutShell>
   );
 }

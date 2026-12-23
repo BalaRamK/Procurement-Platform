@@ -1,4 +1,4 @@
-﻿import { getServerSession } from "next-auth";
+import { getServerSession } from "next-auth";
 import { redirect, notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { authOptions } from "@/lib/auth";
@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TicketComments } from "@/components/requests/TicketComments";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { WorkflowStepper } from "@/components/ui/WorkflowStepper";
-import { DoaPanel } from "@/components/doa/DoaPanel";
+import { RequestView } from "@/components/requests/RequestView";
 import { doaEnabled } from "@/lib/doa/enabled";
 import { isRequesterForActiveRole } from "@/lib/tickets";
 import { hasTicketInvolvement, isActiveStepAssignee } from "@/lib/ticket-access";
@@ -213,6 +213,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const sessionEmail = session.user.email?.trim().toLowerCase() ?? "";
   const requesterEmail = ticket.requester?.email?.trim().toLowerCase() ?? "";
   const isRequester = isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
+  // in the new version a person's own requests stay readable whichever role they are working as
+  const isOwn = doaEnabled() && ticket.requesterId === session.user.id;
   const isProduction = activeRole === "PRODUCTION" || hasRole(session.user.roles, "PRODUCTION");
   const canDeleteTicket = hasRole(session.user.roles, "SUPER_ADMIN");
   const canUploadAttachments = canUploadAttachment({
@@ -255,14 +257,15 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   // Users who already acted on this ticket, or were @mentioned in its comments, keep read-only access
   // even after it has moved past their stage (so mention emails and approval history links still work).
   const hasInvolvement =
-    !isRequester && !canView(roles, userTeam, ticket, session.user.id)
+    !isRequester && !isOwn && !canView(roles, userTeam, ticket, session.user.id)
       ? await hasTicketInvolvement(ticket.id, session.user.id)
       : false;
-  if (!canView(roles, userTeam, ticket, session.user.id) && !isRequester && !hasInvolvement) {
+  if (!canView(roles, userTeam, ticket, session.user.id) && !isRequester && !isOwn && !hasInvolvement) {
     redirect("/dashboard?notice=no-access");
   }
   if (
     !hasInvolvement &&
+    !isOwn &&
     activeRole === "L1_APPROVER" &&
     ticket.status === "PENDING_L1_APPROVAL" &&
     ticket.teamName === "ENGINEERING" &&
@@ -321,12 +324,43 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     { label: "Deal name", value: ticket.dealName ?? "—" },
   ];
 
+  if (doaEnabled()) {
+    return (
+      <RequestView
+        ticketId={ticket.id}
+        userId={session.user.id}
+        l1Skipped={!!ticket.l1Skipped}
+        canUpload={canUploadAttachments || isStepAssignee}
+        canDeleteFiles={(isRequester || isOwn) && (ticket.status === "DRAFT" || ticket.status === "RETURNED_FOR_DETAILS")}
+        facts={[...overviewFields.filter((f) => ["Requester email", "L1 Manager"].includes(f.label)), ...itemFields.slice(1), ...commercialFields.filter((f) => f.label !== "Need by date")]
+          .filter((f) => f.value !== "—")
+          .map((f) => [f.label, String(f.value)] as [string, string])}
+        rejection={isRejected ? { by: ticket.rejectedByName || ticket.rejectedByEmail || null, stage: ticket.rejectedStage || null, remarks: ticket.rejectionRemarks! } : null}
+        quote={ticket.alternateQuoteState === "REQUESTED" ? "Another quote was asked for from the Procurement Team." : ticket.alternateQuoteState === "SUBMITTED" ? `The Procurement Team sent another quote.${ticket.alternateQuoteRemarks ? ` ${ticket.alternateQuoteRemarks}` : ""}` : null}
+        actionsAreUrgent={canShowWorkflowActions}
+        actions={canShowActions ? (
+          <TicketActions
+            ticketId={ticket.id}
+            status={ticket.status}
+            isRequester={isRequester && !doaStage}
+            isProduction={isProduction}
+            isFinanceApprover={isFinanceApprover}
+            canCancelAlternateQuote={canCancelAlternateQuote}
+            alternateQuoteState={ticket.alternateQuoteState ?? null}
+            canDeleteTicket={canDeleteTicket}
+            canApproveActions={canShowWorkflowActions}
+          />
+        ) : null}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader backHref="/dashboard" backLabel="Back to Dashboard" />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]">
-        <aside className={`${isDoa ? "order-last" : "order-first lg:order-last"} space-y-4 lg:sticky lg:top-24 lg:self-start`}>
+        <aside className="order-first space-y-4 lg:sticky lg:top-24 lg:order-last lg:self-start">
           <DetailCard title="Next action" description="Primary controls are kept near the top so they are easy to find.">
             {canShowActions ? (
               <TicketActions
@@ -345,9 +379,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             )}
           </DetailCard>
 
-          {!isDoa && (<DetailCard title="Workflow" description="Current progress through the approval path.">
-            {isDoa ? <p className="text-sm text-slate-500">See the approval route.</p> : <WorkflowStepper status={ticket.status} teamName={ticket.teamName} skippedL1={!!ticket.l1Skipped} />}
-          </DetailCard>)}
+          <DetailCard title="Workflow" description="Current progress through the approval path.">
+            <WorkflowStepper status={ticket.status} teamName={ticket.teamName} skippedL1={!!ticket.l1Skipped} />
+          </DetailCard>
 
           <DetailCard title="At a glance" description="Quick summary for the current request.">
             <div className="grid gap-3">
@@ -411,8 +445,6 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
           </section>
-
-          {isDoa && doaEnabled() && <DoaPanel ticketId={ticket.id} userId={session.user.id} />}
 
           <DetailCard title="Request overview" description="Identity, ownership, and timing for the ticket.">
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

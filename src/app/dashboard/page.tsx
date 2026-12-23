@@ -6,6 +6,8 @@ import { ProductionDashboardEnhanced } from "@/components/dashboard/ProductionDa
 import { query } from "@/lib/db";
 import type { Ticket, User } from "@/types/db";
 import { getPrimaryRole } from "@/types/db";
+import { doaEnabled } from "@/lib/doa/enabled";
+import { RequestsView, type RequestsParams } from "@/components/requests/RequestsView";
 
 const TICKET_JOIN_REQ = `SELECT t.id, t.request_id AS "requestId", t.title, t.description, t.requester_name AS "requesterName",
   t.department, t.component_description AS "componentDescription", t.item_name AS "itemName", t.team_name AS "teamName", t.priority, t.status,
@@ -60,6 +62,10 @@ export default async function DashboardPage({
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
+  if (doaEnabled()) {
+    const viewer = { id: session.user.id, role: session.user.activeRole ?? getPrimaryRole(session.user.roles), team: session.user.team ?? null };
+    return <RequestsView viewer={viewer} params={(await searchParams) as RequestsParams} />;
+  }
 
   const resolved = searchParams && typeof (searchParams as Promise<unknown>).then === "function"
     ? await (searchParams as Promise<{ q?: string }>)

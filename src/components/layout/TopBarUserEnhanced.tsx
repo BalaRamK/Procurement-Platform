@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch, withBase } from "@/lib/base-path";
+import { apiFetch } from "@/lib/base-path";
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { UserRole } from "@/types/db";
 import { asRolesArray } from "@/types/db";
 import { ROLE_LABELS } from "@/lib/constants";
+import { initials } from "@/components/doa/ui";
 
 type ProfileOption = { id: string; profileName: string; roles: string[] };
 
@@ -68,7 +69,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
 
   const currentRoleKey = activeRole || roles[0];
   const primaryRole = currentRoleKey ? roleLabel(currentRoleKey) : "No role";
-  const avatarLabel = useMemo(() => (userEmail?.trim()?.[0] ?? "U").toUpperCase(), [userEmail]);
+  const avatarLabel = useMemo(() => (process.env.NEXT_PUBLIC_DOA_ENABLED === "true" ? initials(userEmail) : (userEmail?.trim()?.[0] ?? "U").toUpperCase()), [userEmail]);
   const currentProfile = profiles.find((profile) => profile.id === resolvedUserId) ?? null;
   const selectableProfiles = profiles.length > 0 ? profiles : [{ id: currentUserId ?? "current", profileName: "Default", roles }];
   const roleCounts = selectableProfiles.reduce<Record<string, number>>((acc, profile) => {
@@ -89,9 +90,10 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
     }))
   );
 
+  const doa = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
   return (
     <div className="relative flex items-center gap-4">
-      <div className="hidden text-right sm:block">
+      <div className={doa ? "hidden" : "hidden text-right sm:block"}>
         <p className="max-w-[260px] truncate text-base font-semibold text-slate-800 dark:text-slate-200" title={userEmail ?? undefined}>
           {userEmail ?? "No email"}
         </p>
@@ -105,7 +107,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
         <button
           type="button"
           onClick={() => setOpen((state) => !state)}
-          className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-200/80 bg-white text-sm font-semibold text-slate-700 shadow-sm transition hover:border-primary-300 hover:bg-slate-50 dark:border-slate-600/60 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-primary-500 dark:hover:bg-slate-700/80"
+          className={doa ? "flex h-9 w-9 items-center justify-center rounded-md bg-[#2A2D35] text-xs font-semibold text-white hover:bg-[#3A3E48]" : "flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-200/80 bg-white text-sm font-semibold text-slate-700 shadow-sm transition hover:border-primary-300 hover:bg-slate-50 dark:border-slate-600/60 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-primary-500 dark:hover:bg-slate-700/80"}
           aria-label="User menu"
           aria-expanded={open}
           aria-controls="user-menu-dropdown"
@@ -181,9 +183,10 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
                 </div>
               ) : null}
 
-              <div className="p-3">
+              <div className="space-y-2 p-3">
+                {doa && <Link href="/away" className="btn-secondary w-full" onClick={() => setOpen(false)}>Away dates</Link>}
                 <Link
-                  href={withBase("/api/auth/signout")}
+                  href="/api/auth/signout"
                   className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/30 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
                   onClick={() => setOpen(false)}
                 >

@@ -1,11 +1,14 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { InventorySearchClient } from "@/components/inventory/InventorySearchClient";
 
 export default async function InventorySearchPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/auth/signin");
+
+  if (doaEnabled()) return <InventorySearchClient />;
 
   return (
     <div className="space-y-8">

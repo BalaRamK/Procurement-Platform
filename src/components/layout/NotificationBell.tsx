@@ -21,6 +21,8 @@ const TYPE_LABELS: Record<string, string> = {
   comment_mention: "Mentioned you in a comment",
 };
 
+const doa = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<NotificationItem[]>([]);
@@ -41,7 +43,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/30 text-slate-600 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"
+        className={doa ? "relative flex h-9 w-9 items-center justify-center rounded-md text-[#C9CED8] hover:bg-[#14161B] hover:text-white" : "relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/30 text-slate-600 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"}
         aria-label="Notifications"
         aria-expanded={open}
         aria-controls="notification-dropdown"
@@ -58,7 +60,7 @@ export function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" aria-hidden onClick={() => setOpen(false)} />
-          <div id="notification-dropdown" className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-white/25 bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95">
+          <div id="notification-dropdown" className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/25 bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95">
             <div className="card-header border-b border-white/20 px-4 py-3 dark:border-white/10">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Notifications</h3>
             </div>

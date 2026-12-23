@@ -19,7 +19,7 @@ export default async function ProductionStatusPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-300">Operations</p>
+        <p className="old-back text-sm font-semibold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-300">Operations</p>
         <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">Production status</h1>
       </div>
       <ProductionStatusDashboard

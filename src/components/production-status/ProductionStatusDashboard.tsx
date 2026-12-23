@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Chip } from "@/components/ui/StatusBadge";
 import type { ProductionStatusRow } from "@/lib/production-status-data";
 
 type SyncInfo = {
@@ -190,6 +191,18 @@ function MultiSelect({
   );
 }
 
+const doa = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+/** Chip colour for a status from the production sheet, in the new design. */
+function doaTone(status: string) {
+  const s = status.toLowerCase();
+  if (s.includes("deliver") || s.includes("complete")) return "green";
+  if (isReadyStatus(status)) return "teal";
+  if (s.includes("production")) return "blue";
+  if (s.includes("procure")) return "amber";
+  if (s.includes("hold") || s.includes("delay") || s.includes("block")) return "red";
+  return "grey";
+}
+
 export function ProductionStatusDashboard({ rows, todayIso, sync }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -324,9 +337,9 @@ export function ProductionStatusDashboard({ rows, todayIso, sync }: Props) {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <BarList title="By status" entries={byStatus} barClass="bg-primary-500" />
-        <BarList title="By product type" entries={byType} barClass="bg-teal-500" />
-        <BarList title="Production ready by month" entries={byMonth} barClass="bg-indigo-500" />
+        <BarList title="By status" entries={byStatus} barClass={doa ? "bg-[#050404]" : "bg-primary-500"} />
+        <BarList title="By product type" entries={byType} barClass={doa ? "bg-[#050404]" : "bg-teal-500"} />
+        <BarList title="Production ready by month" entries={byMonth} barClass={doa ? "bg-[#050404]" : "bg-indigo-500"} />
       </div>
 
       <section className="card relative z-20 border border-white/25 p-4 shadow-lg shadow-slate-950/5 dark:border-white/10">
@@ -397,13 +410,15 @@ export function ProductionStatusDashboard({ rows, todayIso, sync }: Props) {
               ) : (
                 visible.map((r) => (
                   <tr key={r.rowNumber} className="table-row-glass transition-colors">
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">{r.systemId || "-"}</td>
+                    <td className={`whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100 ${doa ? "font-mono !text-xs" : ""}`}>{r.systemId || "-"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{r.productType || "-"}</td>
                     <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{r.customer || "-"}</td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${statusTone(r.status)}`}>
-                        {r.statusLabel}
-                      </span>
+                      {doa ? <Chip tone={doaTone(r.status)}>{r.statusLabel}</Chip> : (
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${statusTone(r.status)}`}>
+                          {r.statusLabel}
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{fmtDate(r.requestedDate)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm">

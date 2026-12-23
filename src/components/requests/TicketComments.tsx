@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/base-path";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { Avatar, dateTime } from "@/components/doa/ui";
 
 type Comment = {
   id: string;
@@ -33,7 +34,10 @@ function formatCommentBody(body: string): React.ReactNode {
   return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : <>{parts}</>;
 }
 
-export function TicketComments({ ticketId }: { ticketId: string }) {
+/** A logged step (approved, sent back, ordered) shown in the same list as the comments in the new design. */
+export type ActivityEvent = { id: string; who: string; text: string; remarks: string | null; at: string };
+
+export function TicketComments({ ticketId, events }: { ticketId: string; events?: ActivityEvent[] }) {
   const router = useRouter();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,6 +163,46 @@ export function TicketComments({ ticketId }: { ticketId: string }) {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const mentionList = mentionOpen && filteredMentionUsers.length > 0 && (
+    <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-md border border-[#DCDFE6] bg-white shadow-lg">
+      {filteredMentionUsers.map((u, i) => (
+        <button key={u.id} type="button" onClick={() => insertMention(u)} className={`block w-full px-3 py-2 text-left text-[13.5px] ${i === mentionIndex ? "bg-[#FFEDE6]" : "hover:bg-[#F7F8FA]"}`}>{u.name || u.email}</button>
+      ))}
+    </div>
+  );
+
+  if (events) {
+    const feed = [
+      ...events.map((e) => ({ id: e.id, who: e.who, text: e.text as string | null, body: e.remarks as React.ReactNode, at: e.at })),
+      ...comments.map((c) => ({ id: c.id, who: c.user.name ?? c.user.email ?? "Someone", text: null, body: formatCommentBody(c.body), at: c.createdAt })),
+    ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    return (
+      <section className="card p-5">
+        <h2 className="mb-3">Activity and comments</h2>
+        <form onSubmit={handleSubmit} className="flex items-start gap-2">
+          <div className="relative min-w-0 flex-1">
+            <textarea ref={textareaRef} rows={1} value={body} onChange={handleBodyChange} onKeyDown={handleKeyDown} aria-label="Comment" placeholder="Comment, @ to mention" className="input-base block h-10 resize-y" />
+            {mentionList}
+          </div>
+          <button type="submit" disabled={submitting || !body.trim()} className="btn-secondary">{submitting ? "Posting…" : "Post"}</button>
+        </form>
+        <ul className="mt-4 space-y-3.5">
+          {loading && <li className="text-[13.5px] text-[#566074]">Loading comments…</li>}
+          {!loading && feed.length === 0 && <li className="text-[13.5px] text-[#566074]">Nothing yet.</li>}
+          {feed.map((f) => (
+            <li key={f.id} className="flex gap-2.5 text-[13.5px]">
+              <Avatar name={f.who} size={26} />
+              <div className="min-w-0">
+                <p><span className="font-medium">{f.who}</span>{f.text ? ` ${f.text}` : ""} <span className="text-[#566074]">· {dateTime(f.at)}</span></p>
+                {f.body && <p className="break-words text-[#2B2F3A]">{f.body}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   }
 
   return (

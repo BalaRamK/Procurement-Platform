@@ -32,6 +32,18 @@ export default async function AdminUsersPage({
     return { ...rest, profileName: profile_name ?? "Default", roles: asRolesArray(u.roles) };
   });
 
+  if (doaEnabled()) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1>Users and roles</h1>
+          <Link href="/admin/users/new" className="btn-primary">Add user</Link>
+        </div>
+        <UserManagement users={users} roleLabels={ROLE_LABELS} currentUserId={session?.user?.id} initialQuery={q} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -41,9 +53,6 @@ export default async function AdminUsersPage({
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-200">
             Control who can sign in, which teams they belong to, and what approvals or operational work they can see in the platform.
           </p>
-          {doaEnabled() && (
-            <Link href="/admin/doa" className="mt-2 inline-block text-sm font-semibold text-primary-600 underline">Approval limits and approvers</Link>
-          )}
         </div>
         <div className="flex gap-3">
           <Link href="/admin/reports" className="btn-secondary">

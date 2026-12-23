@@ -34,6 +34,7 @@ Open a **new SSH session** (do not reuse one where you loaded the live `.env`; i
 cd ~ && git clone <your repository url> Procurement-Platform-new
 cd Procurement-Platform-new && git checkout doa-new
 cp .env.example .env     # then edit .env, see below
+npm ci                   # needed before the scripts in step 3
 ```
 `.env` for the test site (what differs from live: new database, new secret, the /v2 address, the test flags):
 ```
@@ -87,7 +88,7 @@ Rebuild after changing it, and re-run `npm run db:migrate-doa-requests` after pu
 ## 4. Build and run
 ```bash
 npm ci && npm run check:base-path && npm run build      # BASE_PATH comes from .env
-PORT=3001 pm2 start npm --name procurement-new -- start
+pm2 start node_modules/next/dist/bin/next --name procurement-new -- start -p 3002   # not "npm start": it is fixed to port 3001, which the live site uses
 pm2 env <id of procurement-new> | grep -E "APP_ENV|NEXTAUTH_URL|DATABASE_URL" | sed -E 's#//[^@/]*@#//***@#'
 ```
 The last line must show `APP_ENV: staging`, the `/v2` address and the **test** database. If it shows the live database, stop it at once (`pm2 delete procurement-new`).
@@ -97,7 +98,7 @@ Inside the **existing** `server` block for `proc.qnulabs.com`, add this **before
 ```
 # The /v2 test site. No trailing slash on proxy_pass: the /v2 prefix must reach the app.
 location /v2/ {
-    proxy_pass http://127.0.0.1:3001;
+    proxy_pass http://127.0.0.1:3002;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;

@@ -19,7 +19,7 @@ export default async function AdminEmailTemplatesPage({
 
   return (
     <div>
-      <div className="mb-6">
+      <div className="old-back mb-6">
         <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white">
           ← Back to User management
         </Link>
@@ -30,7 +30,7 @@ export default async function AdminEmailTemplatesPage({
           Add or edit auto email templates and set when they are sent (immediate, 24h, 48h, or custom delay).
         </p>
       </div>
-      <EmailTemplateManager initialTab={initialTab} />
+      <EmailTemplateManager key={initialTab} initialTab={initialTab} />
     </div>
   );
 }
