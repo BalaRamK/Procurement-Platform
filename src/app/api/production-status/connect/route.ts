@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { buildAuthorizeUrl, getRedirectUri } from "@/lib/production-status-auth";
+import { withBase } from "@/lib/base-path";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ export async function GET() {
     secure: getRedirectUri().startsWith("https"),
     sameSite: "lax",
     maxAge: 600,
-    path: "/api/production-status",
+    path: withBase("/api/production-status"),
   });
   return res;
 }

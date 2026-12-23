@@ -1,5 +1,6 @@
 import { queryOne } from "@/lib/db";
 import { canViewTicket } from "@/lib/tickets";
+import { doaEnabled } from "@/lib/doa/enabled";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 
 /**
@@ -18,7 +19,25 @@ export async function hasTicketInvolvement(ticketId: string, userId: string | nu
      ) AS involved`,
     [ticketId, userId]
   );
-  return !!row?.involved;
+  if (row?.involved) return true;
+  if (!doaEnabled()) return false;
+  // Approvers on the DoA route: anyone whose step is waiting now, or who has already acted on one.
+  const step = await queryOne<{ involved: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM ticket_approval_steps
+       WHERE ticket_id = $1 AND ((state = 'ACTIVE' AND $2::uuid = ANY(assignee_ids)) OR acted_by = $2::uuid)) AS involved`,
+    [ticketId, userId]
+  );
+  return !!step?.involved;
+}
+
+/** True while a DoA approval step is waiting on this user (they may attach files, such as the Board resolution). */
+export async function isActiveStepAssignee(ticketId: string, userId: string) {
+  if (!doaEnabled()) return false;
+  const row = await queryOne<{ active: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'ACTIVE' AND $2::uuid = ANY(assignee_ids)) AS active`,
+    [ticketId, userId]
+  );
+  return !!row?.active;
 }
 
 export async function canAccessTicket(

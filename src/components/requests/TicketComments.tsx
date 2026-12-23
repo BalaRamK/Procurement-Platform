@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -47,14 +48,14 @@ export function TicketComments({ ticketId }: { ticketId: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    fetch("/api/requests/" + ticketId + "/comments")
+    apiFetch("/api/requests/" + ticketId + "/comments")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => setComments(Array.isArray(data) ? data : []))
       .finally(() => setLoading(false));
   }, [ticketId]);
 
   useEffect(() => {
-    fetch("/api/requests/" + ticketId + "/mention-users")
+    apiFetch("/api/requests/" + ticketId + "/mention-users")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => setMentionUsers(Array.isArray(data) ? data : []))
       .catch(() => setMentionUsers([]));
@@ -143,7 +144,7 @@ export function TicketComments({ ticketId }: { ticketId: string }) {
     setSubmitting(true);
     try {
       const bodyToSend = buildBodyWithMentionIds();
-      const res = await fetch("/api/requests/" + ticketId + "/comments", {
+      const res = await apiFetch("/api/requests/" + ticketId + "/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: bodyToSend }),

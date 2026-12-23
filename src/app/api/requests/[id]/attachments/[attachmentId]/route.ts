@@ -65,7 +65,7 @@ export async function DELETE(
     [ticketId]
   );
   if (!ticket) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (ticket.requesterId !== session.user.id || ticket.status !== "DRAFT") {
+  if (ticket.requesterId !== session.user.id || (ticket.status !== "DRAFT" && ticket.status !== "RETURNED_FOR_DETAILS")) {
     return NextResponse.json({ error: "Only the requester can delete draft attachments." }, { status: 403 });
   }
 

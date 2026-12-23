@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { SessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { EnvBanner } from "@/components/EnvBanner";
 import "./globals.css";
+import "./doa-theme.css";
+import { doaEnabled } from "@/lib/doa/enabled";
 
 export const metadata: Metadata = {
   title: "Procurement Platform",
@@ -14,11 +17,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-ui={doaEnabled() ? "doa" : undefined} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t=localStorage.getItem('procurement-theme');if(t==='dark')document.documentElement.classList.add('dark');else document.documentElement.classList.remove('dark');})();`,
+            __html: doaEnabled() ? "document.documentElement.classList.remove('dark')" : `(function(){var t=localStorage.getItem('procurement-theme');if(t==='dark')document.documentElement.classList.add('dark');else document.documentElement.classList.remove('dark');})();`,
           }}
         />
       </head>
@@ -29,6 +32,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
+        <EnvBanner />
         <ThemeProvider>
           <SessionProvider>{children}</SessionProvider>
         </ThemeProvider>

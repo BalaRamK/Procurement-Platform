@@ -7,6 +7,7 @@ const ACTIVE_URGENT_STATUSES = [
   "PENDING_FINANCE_APPROVAL",
   "PENDING_CFO_APPROVAL",
   "PENDING_CDO_APPROVAL",
+  "PENDING_DOA_APPROVAL",
   "ASSIGNED_TO_PRODUCTION",
   "ORDER_PLACED",
 ] as const;
@@ -19,6 +20,7 @@ const STAGE_LABELS: Record<string, string> = {
   PENDING_CDO_APPROVAL: "Pending CDO Approval",
   ASSIGNED_TO_PRODUCTION: "Assigned to Procurement Team",
   ORDER_PLACED: "Order Placed",
+  PENDING_DOA_APPROVAL: "Pending Approval",
 };
 
 type DueTicket = {
@@ -31,6 +33,14 @@ type DueTicket = {
 };
 
 async function recipientsFor(ticket: DueTicket) {
+  if (ticket.status === "PENDING_DOA_APPROVAL") {
+    const rows = await query<{ email: string }>(
+      `SELECT DISTINCT u.email FROM ticket_approval_steps s JOIN users u ON u.id = ANY(s.assignee_ids)
+       WHERE s.ticket_id = $1 AND s.state = 'ACTIVE' AND u.status = true`,
+      [ticket.id]
+    );
+    return rows.map((row) => row.email);
+  }
   if (ticket.status === "PENDING_L1_APPROVAL") {
     const rows = await query<{ email: string }>(
       `SELECT email FROM users
@@ -71,7 +81,7 @@ export async function sendDueUrgentReminders() {
             alternate_quote_state AS "alternateQuoteState"
      FROM tickets
      WHERE priority = 'URGENT'
-       AND status = ANY($1::"TicketStatus"[])
+       AND status::text = ANY($1::text[])
        AND urgent_reminder_due_at <= now()
      ORDER BY urgent_reminder_due_at`,
     [ACTIVE_URGENT_STATUSES]

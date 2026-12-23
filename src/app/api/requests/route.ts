@@ -13,6 +13,7 @@ import {
 } from "@/types/db";
 import { logNotification } from "@/lib/notifications";
 import { generateRequestId } from "@/lib/request-id";
+import { doaEnabled } from "@/lib/doa/enabled";
 
 const lineItemSchema = z.object({
   slNo: z.number().int().min(0).optional(),
@@ -207,6 +208,8 @@ export async function POST(req: NextRequest) {
   if (activeRole !== "REQUESTER" && activeRole !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Only requesters can create tickets" }, { status: 403 });
   }
+
+  if (doaEnabled()) return NextResponse.json({ error: "Use the new request form." }, { status: 400 });
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);

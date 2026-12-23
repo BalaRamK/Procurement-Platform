@@ -213,6 +213,8 @@ const roleAndTeamForStatus: Record<TicketStatus, { role: string; teamRequired: b
   CONFIRMED_BY_REQUESTER: null,
   CLOSED: null,
   REJECTED: null,
+  PENDING_DOA_APPROVAL: null,
+  RETURNED_FOR_DETAILS: null,
 };
 
 async function handlePatch(
@@ -232,15 +234,22 @@ async function handlePatch(
     bomId: string | null;
     l1ManagerId: string | null;
     alternateQuoteState: string | null;
+    flowVersion: string | null;
   }>(
+    // flow_version is read through to_jsonb so this also works on a database without the DoA columns
     `SELECT t.status, t.requester_id AS "requesterId", u.email AS "requesterEmail", t.team_name AS "teamName", t.title,
-      t.bom_id AS "bomId", t.l1_manager_id AS "l1ManagerId", t.alternate_quote_state AS "alternateQuoteState"
+      t.bom_id AS "bomId", t.l1_manager_id AS "l1ManagerId", t.alternate_quote_state AS "alternateQuoteState",
+      to_jsonb(t)->>'flow_version' AS "flowVersion"
      FROM tickets t LEFT JOIN users u ON t.requester_id = u.id WHERE t.id = $1`,
     [id]
   );
   if (!ticketRow) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = (await req.json()) as ApprovalBody;
+  // Requests on the DoA route are decided by their own approval steps (src/lib/doa/requests.ts), never by the older actions.
+  if (ticketRow.flowVersion === "2" && ["approved", "rejected", "submit", "reraised", "update_draft"].includes(body.action ?? "")) {
+    return NextResponse.json({ error: "This request follows the new approval route and cannot be changed this way." }, { status: 400 });
+  }
   const activeRole = session.user.activeRole ?? getPrimaryRole(session.user.roles);
   const roles = activeRole ? [activeRole] : [];
   const userTeam = session.user.team ?? null;

@@ -10,8 +10,10 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TicketComments } from "@/components/requests/TicketComments";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { WorkflowStepper } from "@/components/ui/WorkflowStepper";
+import { DoaPanel } from "@/components/doa/DoaPanel";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { isRequesterForActiveRole } from "@/lib/tickets";
-import { hasTicketInvolvement } from "@/lib/ticket-access";
+import { hasTicketInvolvement, isActiveStepAssignee } from "@/lib/ticket-access";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 import { getPrimaryRole, hasRole } from "@/types/db";
 
@@ -124,6 +126,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
      t.project_customer AS "projectCustomer", t.created_at AS "createdAt", t.delivered_at AS "deliveredAt", t.updated_at AS "updatedAt",
      u.id AS "rId", u.email AS "rEmail", u.name AS "rName",
      lm.name AS "l1ManagerName", lm.email AS "l1ManagerEmail",
+     to_jsonb(t)->>'flow_version' AS "flowVersion",
      (SELECT a.action FROM approval_logs a WHERE a.ticket_id = t.id AND a.action IN ('l1_skipped', 'reraised')
         ORDER BY a.created_at DESC LIMIT 1) = 'l1_skipped' AS "l1Skipped"
      FROM tickets t
@@ -182,6 +185,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     l1ManagerName?: string;
     l1ManagerEmail?: string;
     l1Skipped?: boolean | null;
+    flowVersion?: string | null;
     alternateQuoteState?: string | null;
     alternateQuoteRemarks?: string | null;
     needByDate?: string;
@@ -223,6 +227,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     currentUserId: session.user.id,
     sessionEmail,
   });
+  const isStepAssignee = ticket.flowVersion === "2" && (await isActiveStepAssignee(ticket.id, session.user.id));
   const isFinanceApprover = activeRole === "FINANCE_APPROVER" && ticket.status === "PENDING_FINANCE_APPROVAL";
   const canCancelAlternateQuote =
     (isFinanceApprover || activeRole === "SUPER_ADMIN") &&
@@ -230,7 +235,10 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     ticket.alternateQuoteState === "REQUESTED";
   const canSubmitAlternateQuote =
     isProduction && ticket.status === "PENDING_FINANCE_APPROVAL" && ticket.alternateQuoteState === "REQUESTED";
-  const canShowWorkflowActions =
+  const isDoa = ticket.flowVersion === "2";
+  // On the DoA route the panel below handles drafts and approvals; the older buttons only cover the stages after approval.
+  const doaStage = isDoa && !["ASSIGNED_TO_PRODUCTION", "ORDER_PLACED", "DELIVERED_TO_REQUESTER"].includes(ticket.status);
+  const canShowWorkflowActions = !doaStage && (
     (isRequester && (ticket.status === "DRAFT" || ticket.status === "REJECTED" || ticket.status === "DELIVERED_TO_REQUESTER")) ||
     (isProduction && (ticket.status === "ASSIGNED_TO_PRODUCTION" || ticket.status === "ORDER_PLACED")) ||
     canSubmitAlternateQuote ||
@@ -241,7 +249,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       (ticket.teamName !== "ENGINEERING" || !ticket.l1ManagerId || ticket.l1ManagerId === session.user.id)) ||
     isFinanceApprover ||
     (activeRole === "CFO" && ticket.status === "PENDING_CFO_APPROVAL") ||
-    (activeRole === "CDO" && ticket.status === "PENDING_CDO_APPROVAL");
+    (activeRole === "CDO" && ticket.status === "PENDING_CDO_APPROVAL"));
   const canShowActions = canShowWorkflowActions || canDeleteTicket;
 
   // Users who already acted on this ticket, or were @mentioned in its comments, keep read-only access
@@ -318,13 +326,13 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       <PageHeader backHref="/dashboard" backLabel="Back to Dashboard" />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]">
-        <aside className="order-first space-y-4 lg:sticky lg:top-24 lg:order-last lg:self-start">
+        <aside className={`${isDoa ? "order-last" : "order-first lg:order-last"} space-y-4 lg:sticky lg:top-24 lg:self-start`}>
           <DetailCard title="Next action" description="Primary controls are kept near the top so they are easy to find.">
             {canShowActions ? (
               <TicketActions
                 ticketId={ticket.id}
                 status={ticket.status}
-                isRequester={isRequester}
+                isRequester={isRequester && !doaStage}
                 isProduction={isProduction}
                 isFinanceApprover={isFinanceApprover}
                 canCancelAlternateQuote={canCancelAlternateQuote}
@@ -337,9 +345,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             )}
           </DetailCard>
 
-          <DetailCard title="Workflow" description="Current progress through the approval path.">
-            <WorkflowStepper status={ticket.status} teamName={ticket.teamName} skippedL1={!!ticket.l1Skipped} />
-          </DetailCard>
+          {!isDoa && (<DetailCard title="Workflow" description="Current progress through the approval path.">
+            {isDoa ? <p className="text-sm text-slate-500">See the approval route.</p> : <WorkflowStepper status={ticket.status} teamName={ticket.teamName} skippedL1={!!ticket.l1Skipped} />}
+          </DetailCard>)}
 
           <DetailCard title="At a glance" description="Quick summary for the current request.">
             <div className="grid gap-3">
@@ -403,6 +411,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
           </section>
+
+          {isDoa && doaEnabled() && <DoaPanel ticketId={ticket.id} userId={session.user.id} />}
 
           <DetailCard title="Request overview" description="Identity, ownership, and timing for the ticket.">
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -498,12 +508,12 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             </DetailCard>
           )}
 
-          {(attachmentRows.length > 0 || canUploadAttachments) && (
+          {(attachmentRows.length > 0 || canUploadAttachments || isStepAssignee) && (
             <DetailCard title="Attachments" description="Quotes, specifications, and supporting documents uploaded with this request.">
               <AttachmentList
                 ticketId={ticket.id}
-                canDelete={isRequester && ticket.status === "DRAFT"}
-                canUpload={canUploadAttachments}
+                canDelete={isRequester && (ticket.status === "DRAFT" || ticket.status === "RETURNED_FOR_DETAILS")}
+                canUpload={canUploadAttachments || isStepAssignee}
                 attachments={attachmentRows.map((attachment) => ({
                   id: String(attachment.id),
                   originalName: String(attachment.originalName ?? ""),

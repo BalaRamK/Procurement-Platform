@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { z } from "zod";
+import { emailMode, emailRedirectTarget } from "@/lib/app-env";
 
 const schema = z.object({
   to: z.string().email(),
@@ -40,7 +41,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { to, subject, body: emailBody } = parsed.data;
+  const { to: requestedTo, subject, body: emailBody } = parsed.data;
+
+  // Test site: never email the address typed here (see app-env.ts).
+  const mode = emailMode();
+  if (mode === "log") {
+    return NextResponse.json({ success: true, message: "Not sent: this is a test environment and emails are switched off." });
+  }
+  const to = mode === "redirect" ? emailRedirectTarget() : requestedTo;
   const cfg = await getSmtpConfig();
 
   if (!cfg.host || !cfg.port || !cfg.from || !cfg.user || !cfg.pass) {

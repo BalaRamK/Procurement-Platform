@@ -1,3 +1,4 @@
+import { userHasInsightsAccess } from "@/lib/insights-access";
 import { Suspense } from "react";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
@@ -20,6 +21,7 @@ export default async function DashboardLayout({
 
   return (
     <MobileLayoutShell
+      canViewInsights={await userHasInsightsAccess(session.user.id, session.user.roles)}
       userEmail={session.user.email}
       userRoles={session.user.roles}
       currentUserId={session.user.id}

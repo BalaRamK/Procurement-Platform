@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -56,7 +57,7 @@ export function TicketActions({
     setLoading(action);
     setError("");
     try {
-      const res = await fetch("/api/requests/" + ticketId, {
+      const res = await apiFetch("/api/requests/" + ticketId, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -91,7 +92,7 @@ export function TicketActions({
     setLoading("delete_draft");
     setError("");
     try {
-      const res = await fetch("/api/requests/" + ticketId, { method: "DELETE" });
+      const res = await apiFetch("/api/requests/" + ticketId, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error((data as { error?: string }).error ?? "Could not delete this ticket. Please try again.");

@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch, withBase } from "@/lib/base-path";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export function AttachmentList({
     try {
       const formData = new FormData();
       selectedFiles.forEach((file) => formData.append("files", file));
-      const res = await fetch(`/api/requests/${ticketId}/attachments`, {
+      const res = await apiFetch(`/api/requests/${ticketId}/attachments`, {
         method: "POST",
         body: formData,
       });
@@ -58,7 +59,7 @@ export function AttachmentList({
     setDeletingId(attachmentId);
     setError("");
     try {
-      const res = await fetch(`/api/requests/${ticketId}/attachments/${attachmentId}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/requests/${ticketId}/attachments/${attachmentId}`, { method: "DELETE" });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error ?? "Could not delete attachment.");
@@ -121,7 +122,7 @@ export function AttachmentList({
                 <p className="text-xs text-slate-500 dark:text-slate-400">{formatSize(attachment.sizeBytes)}</p>
               </div>
               <div className="flex flex-wrap gap-3">
-                <a href={`/api/requests/${ticketId}/attachments/${attachment.id}`} className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-sky-200 dark:hover:text-white">
+                <a href={withBase(`/api/requests/${ticketId}/attachments/${attachment.id}`)} className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-sky-200 dark:hover:text-white">
                   Download
                 </a>
                 {canDelete && (

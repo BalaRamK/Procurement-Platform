@@ -1,10 +1,14 @@
 import "@/lib/proxy"; // apply HTTP/HTTPS proxy from env before any outbound requests
 import type { NextAuthOptions } from "next-auth";
 import AzureADProvider from "next-auth/providers/azure-ad";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { checkTestLogin, testLoginEnabled } from "@/lib/test-login";
 import { query, queryOne } from "@/lib/db";
 import type { UserRole, TeamName } from "@/types/db";
 import { asRolesArray } from "@/types/db";
 import { getProxyAgent } from "@/lib/node-proxy-agent";
+import { authCookies } from "@/lib/auth-cookies";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 
 const proxyAgent = getProxyAgent();
 
@@ -25,6 +29,28 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    // Test site only: sign in as a fake persona (see src/lib/test-login.ts). Not registered anywhere else.
+    ...(testLoginEnabled()
+      ? [
+          CredentialsProvider({
+            id: "test-login",
+            name: "Test sign-in",
+            credentials: {
+              email: { label: "Persona", type: "text" },
+              password: { label: "Test password", type: "password" },
+            },
+            async authorize(credentials) {
+              const email = credentials?.email?.trim().toLowerCase() ?? "";
+              if (!checkTestLogin(email, credentials?.password ?? "")) return null;
+              const row = await queryOne<{ id: string; name: string | null; email: string }>(
+                "SELECT id, name, email FROM users WHERE LOWER(email) = $1 AND status = true ORDER BY created_at ASC LIMIT 1",
+                [email]
+              );
+              return row ? { id: row.id, name: row.name, email: row.email } : null;
+            },
+          }),
+        ]
+      : []),
   ],
   callbacks: {
     async signIn({ user, account }) {
@@ -42,7 +68,7 @@ export const authOptions: NextAuthOptions = {
            VALUES ($1, $2, $3, ARRAY['REQUESTER']::"UserRole"[], true)`,
           [email, user.name ?? null, account?.providerAccountId ?? null]
         );
-      } else if (account?.providerAccountId && profiles.length > 0) {
+      } else if (account?.provider === "azure-ad" && account?.providerAccountId && profiles.length > 0) {
         const first = profiles[0];
         if (!first.azureId) {
           await query(
@@ -52,6 +78,19 @@ export const authOptions: NextAuthOptions = {
         }
       }
       return true;
+    },
+    // Keeps sign-in and sign-out landing inside this copy of the app. Matters when it runs under a base path (/v2):
+    // NextAuth would otherwise send "/dashboard" to the root, which is the live site. At the root this is the default behaviour.
+    async redirect({ url, baseUrl }) {
+      const inside = (path: string) => !BASE_PATH || path === BASE_PATH || path.startsWith(`${BASE_PATH}/`);
+      if (url.startsWith("/") && !url.startsWith("//")) return `${baseUrl}${inside(url) ? url : `${BASE_PATH}${url}`}`;
+      try {
+        const parsed = new URL(url);
+        if (parsed.origin === baseUrl && inside(parsed.pathname)) return url;
+      } catch {
+        // not a valid URL: fall through to home
+      }
+      return `${baseUrl}${BASE_PATH}`;
     },
     async jwt({ token, user, trigger, session: updateSession }) {
       if (trigger === "update") {
@@ -153,9 +192,11 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
+  // NextAuth uses this address as written when it redirects, so it needs the base path itself.
   pages: {
-    signIn: "/auth/signin",
+    signIn: withBase("/auth/signin"),
   },
+  cookies: authCookies(),
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   secret: process.env.NEXTAUTH_SECRET,
 };

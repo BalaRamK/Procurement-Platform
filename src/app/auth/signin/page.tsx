@@ -1,19 +1,94 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { apiFetch, withBase } from "@/lib/base-path";
+
+type Persona = { email: string; name: string; roles: string[]; team: string | null; positions: string[] };
+
+/** Test site only: sign in as a fake persona. Renders nothing unless the server offers a persona list (it does not on the live site). */
+function TestSignIn() {
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(new URLSearchParams(window.location.search).get("error") === "CredentialsSignin");
+    apiFetch("/api/test-login/personas")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: Persona[]) => {
+        setPersonas(list);
+        if (list[0]) setEmail(list[0].email);
+      })
+      .catch(() => {});
+  }, []);
+
+  if (personas.length === 0) return null;
+
+  const describe = (p: Persona) => {
+    const what = p.positions.length > 0 ? p.positions.join(", ") : p.roles.map((r) => r.replace(/_/g, " ").toLowerCase()).join(", ");
+    return `${p.name} (${what}${p.team ? `, ${p.team.toLowerCase()}` : ""})`;
+  };
+
+  return (
+    <form
+      className="mt-8 border-t border-white/10 pt-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void signIn("test-login", { email, password, callbackUrl: withBase("/dashboard") });
+      }}
+    >
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F76641]">Test site only</p>
+      <label htmlFor="persona" className="mt-3 block text-sm text-slate-300">Sign in as</label>
+      <select
+        id="persona"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0f0f12] px-3 py-2.5 text-sm text-white"
+      >
+        {personas.map((p) => (
+          <option key={p.email} value={p.email}>{describe(p)}</option>
+        ))}
+      </select>
+      <label htmlFor="test-password" className="mt-3 block text-sm text-slate-300">Test password</label>
+      <input
+        id="test-password"
+        type="password"
+        autoComplete="off"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0f0f12] px-3 py-2.5 text-sm text-white"
+      />
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-red-300">
+          Wrong password, or too many tries. Wait a few minutes and try again.
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={!password}
+        className="mt-4 w-full rounded-xl border border-[#F76641] bg-[#F76641] py-2.5 text-sm font-medium text-[#050404] disabled:opacity-50"
+      >
+        Test sign-in
+      </button>
+    </form>
+  );
+}
 
 /** Where to land after sign-in: the page the user originally requested (e.g. an emailed request link), if it's a safe same-site path. */
 function getCallbackUrl() {
+  const home = withBase("/dashboard");
   try {
     const raw = new URLSearchParams(window.location.search).get("callbackUrl");
-    if (!raw) return "/dashboard";
+    if (!raw) return home;
     const url = new URL(raw, window.location.origin);
-    if (url.origin !== window.location.origin) return "/dashboard";
+    if (url.origin !== window.location.origin) return home;
     const path = `${url.pathname}${url.search}`;
-    return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/auth/") ? path : "/dashboard";
+    return path.startsWith("/") && !path.startsWith("//") && !path.startsWith(withBase("/auth/")) ? path : home;
   } catch {
-    return "/dashboard";
+    return home;
   }
 }
 
@@ -60,6 +135,7 @@ export default function SignInPage() {
               Sign in with Microsoft
             </button>
           </div>
+          <TestSignIn />
           <p className="mt-8 text-center text-sm text-slate-500">
             Single sign-on with Azure AD. Contact IT if you need access.
           </p>

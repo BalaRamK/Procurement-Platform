@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState } from "react";
 import { parseBulkUploadRows, type BulkUploadLineItem } from "@/lib/bulk-upload";
@@ -26,7 +27,7 @@ type CheckedItem = BulkUploadLineItem & {
 };
 
 async function lookupZoho(term: string): Promise<ZohoResult> {
-  const res = await fetch("/api/zoho/items?sku=" + encodeURIComponent(term));
+  const res = await apiFetch("/api/zoho/items?sku=" + encodeURIComponent(term));
   const data = (await res.json().catch(() => ({}))) as ZohoResult;
   if (!res.ok) {
     return { found: false, error: data.message ?? data.error ?? "Zoho lookup failed" };

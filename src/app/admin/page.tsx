@@ -1,3 +1,4 @@
+import { doaEnabled } from "@/lib/doa/enabled";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -40,6 +41,9 @@ export default async function AdminUsersPage({
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-200">
             Control who can sign in, which teams they belong to, and what approvals or operational work they can see in the platform.
           </p>
+          {doaEnabled() && (
+            <Link href="/admin/doa" className="mt-2 inline-block text-sm font-semibold text-primary-600 underline">Approval limits and approvers</Link>
+          )}
         </div>
         <div className="flex gap-3">
           <Link href="/admin/reports" className="btn-secondary">

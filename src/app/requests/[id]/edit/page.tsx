@@ -5,6 +5,8 @@ import { query, queryOne } from "@/lib/db";
 import { PurchaseRequestForm } from "@/components/requests/PurchaseRequestForm";
 import { isRequesterForActiveRole } from "@/lib/tickets";
 import { getPrimaryRole } from "@/types/db";
+import { DoaRequestForm } from "@/components/doa/DoaRequestForm";
+import { doaEnabled } from "@/lib/doa/enabled";
 import type { CostCurrency, Priority, TeamName } from "@/types/db";
 
 function dateInput(value: unknown) {
@@ -34,12 +36,49 @@ export default async function EditDraftRequestPage({ params }: { params: Promise
       t.quantity, t.deal_name AS "dealName", t.team_name AS "teamName", t.priority, t.status,
       t.l1_manager_id AS "l1ManagerId",
       t.rejection_remarks AS "rejectionRemarks", t.rejected_by_name AS "rejectedByName",
-      t.requester_id AS "requesterId", u.email AS "requesterEmail"
+      t.requester_id AS "requesterId", u.email AS "requesterEmail",
+      to_jsonb(t) AS "row"
      FROM tickets t LEFT JOIN users u ON u.id = t.requester_id
      WHERE t.id = $1`,
     [id]
   );
   if (!ticket) notFound();
+  // Requests on the DoA route have their own form; only drafts and returned requests can be edited.
+  const row = ticket.row as { flow_version?: number; expense_head?: string; budget_type?: string; legal_documents?: boolean };
+  if (row.flow_version === 2) {
+    const editable = ticket.status === "DRAFT" || ticket.status === "RETURNED_FOR_DETAILS";
+    if (!doaEnabled() || !editable || ticket.requesterId !== session.user.id) redirect(`/requests/${id}`);
+    const items = await query<{ componentName: string; quantity: number; costPerItem: string; preferredSupplier: string | null; remarks: string | null }>(
+      "SELECT component_name, quantity, cost_per_item, preferred_supplier, remarks FROM ticket_line_items WHERE ticket_id = $1 ORDER BY sort_order",
+      [id]
+    );
+    return (
+      <DoaRequestForm
+        userTeam={session.user.team ?? null}
+        returnNote={ticket.status === "RETURNED_FOR_DETAILS" ? toText(ticket.rejectionRemarks) : null}
+        initial={{
+          ticketId: id,
+          title: toText(ticket.title),
+          department: toText(ticket.department),
+          description: toText(ticket.description),
+          needByDate: dateInput(ticket.needByDate),
+          priority: toText(ticket.priority) || "MEDIUM",
+          teamName: toText(ticket.teamName),
+          expenseHead: row.expense_head ?? "",
+          budget: row.budget_type ?? "BUDGETED",
+          legalDocuments: !!row.legal_documents,
+          currency: toText(ticket.costCurrency) || "INR",
+          items: items.map((i) => ({
+            name: i.componentName,
+            quantity: String(i.quantity),
+            price: String(Number(i.costPerItem)),
+            supplier: i.preferredSupplier ?? "",
+            isCharge: !!i.remarks?.startsWith("Charge"),
+          })),
+        }}
+      />
+    );
+  }
   // Drafts can be edited; rejected requests can be corrected and re-submitted.
   if (ticket.status !== "DRAFT" && ticket.status !== "REJECTED") redirect(`/requests/${id}`);
   const isRejected = ticket.status === "REJECTED";

@@ -1,4 +1,5 @@
 import { Pool, PoolClient } from "pg";
+import { isStaging } from "@/lib/app-env";
 
 const globalForDb = globalThis as unknown as { pool: Pool };
 
@@ -6,6 +7,19 @@ function getPool(): Pool {
   if (!globalForDb.pool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is not set");
+    // The test site must never touch the live database, e.g. when it was started from a shell that still holds the
+    // live settings. A test copy's database name has to contain "staging", "new" or "test".
+    if (isStaging()) {
+      let dbName = "";
+      try {
+        dbName = decodeURIComponent(new URL(connectionString).pathname.replace(/^\//, ""));
+      } catch {
+        // unparseable: treated as not a test database below
+      }
+      if (!/(staging|new|test)/i.test(dbName)) {
+        throw new Error('APP_ENV is "staging" but DATABASE_URL does not point at a test database (its name must contain staging, new or test). Refusing to connect.');
+      }
+    }
     globalForDb.pool = new Pool({
       connectionString,
       max: 10,

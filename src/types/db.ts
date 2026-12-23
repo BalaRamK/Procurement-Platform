@@ -32,6 +32,8 @@ export const TICKET_STATUSES = [
   "CONFIRMED_BY_REQUESTER",
   "CLOSED",
   "REJECTED",
+  "PENDING_DOA_APPROVAL",
+  "RETURNED_FOR_DETAILS",
 ] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectWithAuthCode } from "@/lib/production-status-auth";
+import { withBase } from "@/lib/base-path";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ function page(message: string, status = 200) {
       `<p>${escapeHtml(message)}</p></body></html>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8" } }
   );
-  res.cookies.delete({ name: "ps_oauth_state", path: "/api/production-status" });
+  res.cookies.delete({ name: "ps_oauth_state", path: withBase("/api/production-status") });
   return res;
 }
 

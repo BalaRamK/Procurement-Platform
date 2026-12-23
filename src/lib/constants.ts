@@ -34,4 +34,6 @@ export const STATUS_LABELS: Record<string, string> = {
   CONFIRMED_BY_REQUESTER: "Confirmed by Requester",
   CLOSED: "Closed",
   REJECTED: "Rejected",
+  PENDING_DOA_APPROVAL: "Pending Approval",
+  RETURNED_FOR_DETAILS: "Returned for Details",
 };

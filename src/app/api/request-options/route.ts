@@ -6,6 +6,10 @@ import { TEAM_NAMES } from "@/types/db";
 type ProjectRow = { name: string };
 type ChargeRow = { code: string; teamName: TeamName };
 
+// Read from the database on every request. Without this, Next.js runs this handler once at build time and serves that
+// frozen copy, so project names and charge codes added by an admin would not appear until the next build.
+export const dynamic = "force-dynamic";
+
 /** GET: returns project names and charge codes by team for New request form dropdowns */
 export async function GET() {
   try {

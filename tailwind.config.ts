@@ -1,5 +1,8 @@
 import type { Config } from "tailwindcss";
 
+// The new version's brand tokens (docs/UI-REFRESH-PLAN.md), only when built with DOA_ENABLED="true".
+const doa = process.env.DOA_ENABLED === "true";
+
 const config: Config = {
   darkMode: "class",
   content: [
@@ -54,4 +57,11 @@ const config: Config = {
   },
   plugins: [],
 };
+if (doa) {
+  const extend = config.theme!.extend as Record<string, Record<string, unknown>>;
+  extend.colors.primary = { 50: "#FFEDE6", 100: "#FFE0D4", 200: "#FFC3AE", 300: "#FB9C7D", 400: "#F76641", 500: "#F76641", 600: "#B8360F", 700: "#9C2D0C", 800: "#7F250A", 900: "#661E08" };
+  extend.colors.slate = { 500: "#566074" };
+  for (const key of ["xl", "2xl", "3xl", "4xl", "ios", "ios-lg"]) extend.borderRadius[key] = "6px";
+}
+
 export default config;

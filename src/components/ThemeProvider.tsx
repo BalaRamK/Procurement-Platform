@@ -13,6 +13,8 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = "procurement-theme";
+// The new version is light only, and must not touch the stored preference: /v2 shares it with the live site.
+const LIGHT_ONLY = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
 
 function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "light";
@@ -31,12 +33,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || LIGHT_ONLY) return;
     setThemeState(getInitialTheme());
   }, [mounted]);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || LIGHT_ONLY) return;
     const root = document.documentElement;
     if (theme === "dark") {
       root.classList.add("dark");

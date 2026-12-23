@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -102,7 +103,7 @@ export function UserManagement({ users: initialUsers, roleLabels, currentUserId,
   async function toggleStatus(userId: string, status: boolean) {
     setUpdating(userId);
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await apiFetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, status }),
@@ -118,7 +119,7 @@ export function UserManagement({ users: initialUsers, roleLabels, currentUserId,
     if (!confirm("Delete this user permanently? This cannot be undone.")) return;
     setDeleting(userId);
     try {
-      const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(userId)}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/admin/users?userId=${encodeURIComponent(userId)}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error((data as { error?: string }).error ?? "Failed to delete");

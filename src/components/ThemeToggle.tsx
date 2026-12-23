@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 
 export function ThemeToggle() {
+  if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") return null;
   const { theme, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);

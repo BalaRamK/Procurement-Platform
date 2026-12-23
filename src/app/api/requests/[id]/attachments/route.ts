@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { canUploadAttachment } from "@/lib/attachment-permissions";
 import { query, queryOne } from "@/lib/db";
 import { canViewTicket } from "@/lib/tickets";
-import { canAccessTicket } from "@/lib/ticket-access";
+import { canAccessTicket, isActiveStepAssignee } from "@/lib/ticket-access";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 import { getPrimaryRole } from "@/types/db";
 import { saveTicketAttachment, validateAttachment } from "@/lib/attachments";
@@ -33,12 +33,14 @@ export async function POST(
 
   const roles = session.user.roles ?? [];
   const activeRole = session.user.activeRole ?? getPrimaryRole(roles as UserRole[]);
+  const isStepAssignee = await isActiveStepAssignee(ticketId, session.user.id);
   const authorized =
+    isStepAssignee ||
     ticket.requesterId === session.user.id ||
     canViewTicket(roles as UserRole[], session.user.team as TeamName | null, ticket, session.user.id);
   if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const canAttach = canUploadAttachment({
+  const canAttach = isStepAssignee || canUploadAttachment({
     activeRole,
     roles: roles as UserRole[],
     ticket,

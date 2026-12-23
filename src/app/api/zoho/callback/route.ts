@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchWithProxy } from "@/lib/zoho-fetch";
+import { appBaseUrl } from "@/lib/app-url";
+import { withBase } from "@/lib/base-path";
 
 /**
  * GET /api/zoho/callback
@@ -31,8 +33,7 @@ export async function GET(req: NextRequest) {
 
   const clientId = process.env.ZOHO_BOOKS_CLIENT_ID;
   const clientSecret = process.env.ZOHO_BOOKS_CLIENT_SECRET;
-  const baseUrl = process.env.NEXTAUTH_URL ?? "";
-  const redirectUri = `${baseUrl.replace(/\/$/, "")}/api/zoho/callback`;
+  const redirectUri = `${appBaseUrl()}/api/zoho/callback`;
 
   if (!clientId?.trim() || !clientSecret?.trim()) {
     return htmlResponse(
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
     <pre style="word-break:break-all; background:#f5f5f5; padding: 0.5rem;">${escapeHtml(accessToken)}</pre>
     <p><strong>ZOHO_BOOKS_REFRESH_TOKEN</strong> (use to get new access tokens; keep secret):</p>
     <pre style="word-break:break-all; background:#f5f5f5; padding: 0.5rem;">${escapeHtml(refreshToken)}</pre>
-    <p>Then run <a href="/api/zoho/validate">/api/zoho/validate</a> (while logged in) to confirm.</p>
+    <p>Then run <a href="${withBase("/api/zoho/validate")}">/api/zoho/validate</a> (while logged in) to confirm.</p>
     `,
   });
 }

@@ -14,6 +14,9 @@ export function PageHeader({
   backLabel = "Back to Dashboard",
   right,
 }: PageHeaderProps) {
+  // the new version has its own top bar with the logo, and the inbox is home
+  const doa = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+  if (doa && backHref === "/dashboard") [backHref, backLabel] = ["/inbox", "Back to Inbox"];
   return (
     <header className="flex items-center justify-between gap-4 border-b border-white/20 pb-4 dark:border-white/10">
       <Link
@@ -23,7 +26,7 @@ export function PageHeader({
         <span aria-hidden>←</span>
         {backLabel}
       </Link>
-      {right ?? (
+      {right ?? (doa ? null : (
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-600 text-xs font-semibold text-white shadow-lg shadow-primary-500/25">
             P
@@ -32,7 +35,7 @@ export function PageHeader({
             Procurement
           </span>
         </div>
-      )}
+      ))}
     </header>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch, withBase } from "@/lib/base-path";
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -39,7 +40,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/auth/profiles")
+    apiFetch("/api/auth/profiles")
       .then((response) => response.json())
       .then((data) => {
         setProfiles(data.profiles ?? []);
@@ -182,7 +183,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
 
               <div className="p-3">
                 <Link
-                  href="/api/auth/signout"
+                  href={withBase("/api/auth/signout")}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/30 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
                   onClick={() => setOpen(false)}
                 >

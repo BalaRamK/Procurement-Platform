@@ -14,6 +14,8 @@ const STATUS_STYLES: Record<string, string> = {
   DELIVERED_TO_REQUESTER: "bg-blue-400/20 text-blue-800 border-blue-400/30 dark:bg-sky-500/25 dark:text-sky-200 dark:border-sky-400/40",
   CONFIRMED_BY_REQUESTER: "bg-emerald-400/20 text-emerald-800 border-emerald-400/30 dark:bg-emerald-500/25 dark:text-emerald-200 dark:border-emerald-400/40",
   CLOSED: "bg-slate-400/15 text-slate-600 border-slate-300/30 dark:bg-slate-500/20 dark:text-slate-300 dark:border-slate-400/30",
+  PENDING_DOA_APPROVAL: "bg-amber-400/20 text-amber-800 border-amber-400/30 dark:bg-amber-500/25 dark:text-amber-200 dark:border-amber-400/40",
+  RETURNED_FOR_DETAILS: "bg-orange-400/20 text-orange-800 border-orange-400/30 dark:bg-orange-500/25 dark:text-orange-200 dark:border-orange-400/40",
   REJECTED: "bg-red-400/20 text-red-800 border-red-400/30 dark:bg-red-500/25 dark:text-red-200 dark:border-red-400/40",
 };
 
@@ -31,6 +33,8 @@ const STATUS_ICON: Record<string, string> = {
   CONFIRMED_BY_REQUESTER: "✓",
   CLOSED: "✓",
   REJECTED: "✕",
+  PENDING_DOA_APPROVAL: "⏳",
+  RETURNED_FOR_DETAILS: "↩",
 };
 
 export function StatusBadge({

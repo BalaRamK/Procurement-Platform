@@ -118,6 +118,10 @@ export function getOpenTicketPendingWith(row: OpenTicketReportSource) {
       return roleWithNames("Requester", row.requesterName);
     case "PENDING_FH_APPROVAL":
       return roleWithNames("Department Head", row.functionalHeadNames);
+    case "PENDING_DOA_APPROVAL":
+      return "Approver (see the request)";
+    case "RETURNED_FOR_DETAILS":
+      return roleWithNames("Requester", row.requesterName);
     case "PENDING_L1_APPROVAL":
       return roleWithNames("L1 Approver", row.l1ApproverNames);
     case "PENDING_FINANCE_APPROVAL":

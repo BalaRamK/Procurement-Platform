@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { query, queryOne } from "@/lib/db";
 import { proxiedFetch } from "@/lib/proxied-fetch";
+import { appBaseUrl } from "@/lib/app-url";
 
 /**
  * Delegated Microsoft Graph access for the Production Status sync: a Super Admin connects the workbook
@@ -21,8 +22,8 @@ function getAppConfig() {
 }
 
 export function getRedirectUri() {
-  const base = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
-  if (!base) throw new Error("NEXTAUTH_URL is not set.");
+  const base = appBaseUrl();
+  if (!base) throw new Error("APP_URL / NEXTAUTH_URL is not set.");
   return `${base}/api/production-status/callback`;
 }
 

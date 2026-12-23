@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -26,7 +27,7 @@ export function NotificationBell() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/notifications")
+    apiFetch("/api/notifications")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => setList(Array.isArray(data) ? data : []))
       .catch(() => setList([]))

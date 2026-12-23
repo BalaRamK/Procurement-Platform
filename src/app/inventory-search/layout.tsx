@@ -1,3 +1,4 @@
+import { userHasInsightsAccess } from "@/lib/insights-access";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
@@ -16,6 +17,7 @@ export default async function InventorySearchLayout({
 
   return (
     <MobileLayoutShell
+      canViewInsights={await userHasInsightsAccess(session.user.id, session.user.roles)}
       userEmail={session.user.email}
       userRoles={session.user.roles}
       currentUserId={session.user.id}

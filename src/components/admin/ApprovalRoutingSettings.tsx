@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState } from "react";
 
@@ -32,7 +33,7 @@ export function ApprovalRoutingSettings({ rows }: { rows: TeamRoutingRow[] }) {
     setSaving(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/admin/settings", {
+      const res = await apiFetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ skip_l1_teams: skipTeams.join(",") }),

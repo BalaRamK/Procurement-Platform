@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState, useEffect, useCallback } from "react";
 import type { TeamName } from "@/types/db";
@@ -29,7 +30,7 @@ export function RequestOptionsManager() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/request-options");
+      const res = await apiFetch("/api/admin/request-options");
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError((data as { error?: string }).error ?? "Failed to load");
@@ -56,7 +57,7 @@ export function RequestOptionsManager() {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/request-options", {
+      const res = await apiFetch("/api/admin/request-options", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "project", name }),
@@ -82,7 +83,7 @@ export function RequestOptionsManager() {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/request-options", {
+      const res = await apiFetch("/api/admin/request-options", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "charge_code", code, teamName: newChargeTeam }),
@@ -106,7 +107,7 @@ export function RequestOptionsManager() {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/request-options/project-names/" + id, { method: "DELETE" });
+      const res = await apiFetch("/api/admin/request-options/project-names/" + id, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError((data as { error?: string }).error ?? "Failed to delete");
@@ -125,7 +126,7 @@ export function RequestOptionsManager() {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/request-options/charge-codes/" + id, { method: "DELETE" });
+      const res = await apiFetch("/api/admin/request-options/charge-codes/" + id, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError((data as { error?: string }).error ?? "Failed to delete");

@@ -2,6 +2,8 @@ import { queryOne, query } from "@/lib/db";
 import { SUBJECT_PREFIX } from "@/lib/email-template-catalog";
 import { ensureDefaultEmailTemplates } from "@/lib/email-template-defaults";
 import { proxiedFetch } from "@/lib/proxied-fetch";
+import { emailMode, emailRedirectTarget } from "@/lib/app-env";
+import { appBaseUrl } from "@/lib/app-url";
 
 type SmtpConfig = { host: string; port: string; from: string; user: string; pass: string; proxy: string };
 export type EmailAttachment = {
@@ -231,6 +233,21 @@ function sendSmtp(
   return result;
 }
 
+/**
+ * Applies the environment's email safe mode (see app-env.ts). Returns the recipients and subject to actually use,
+ * or null when the email must not be sent at all. On the live site this changes nothing.
+ */
+function applyEmailSafeMode(to: string[], subject: string): { to: string[]; subject: string } | null {
+  const mode = emailMode();
+  if (mode === "live") return { to, subject };
+  if (mode === "redirect") {
+    const shown = to.slice(0, 3).join(", ") + (to.length > 3 ? ` +${to.length - 3} more` : "");
+    return { to: [emailRedirectTarget()], subject: `[TEST for ${shown}] ${subject}` };
+  }
+  console.log("[Email safe mode: not sent]", { to, subject });
+  return null;
+}
+
 export async function sendPlatformEmail({
   to,
   subject,
@@ -247,17 +264,20 @@ export async function sendPlatformEmail({
   const finalTo = dedupeEmails(to);
   if (finalTo.length === 0) return { sent: false, reason: "No recipients" };
 
+  const safe = applyEmailSafeMode(finalTo, subject);
+  if (!safe) return { sent: false, reason: "Email safe mode: not sent", recipients: finalTo };
+
   const graph = getGraphConfig();
   if (graph) {
-    await sendViaGraph(graph, { to: finalTo, subject, text, html, attachments });
+    await sendViaGraph(graph, { to: safe.to, subject: safe.subject, text, html, attachments });
     return { sent: true, recipients: finalTo };
   }
 
   const cfg = await getSmtpConfig();
   if (cfg) {
     await sendSmtp(cfg, {
-      to: finalTo.join(", "),
-      subject,
+      to: safe.to.join(", "),
+      subject: safe.subject,
       text,
       html: html ?? text.replace(/\n/g, "<br>"),
       attachments,
@@ -298,8 +318,12 @@ export async function getTemplateForTrigger(
   return template;
 }
 
-async function sendEmail(to: string, subject: string, body: string): Promise<void> {
-  if (!to || !to.includes("@")) return;
+async function sendEmail(originalTo: string, originalSubject: string, body: string): Promise<void> {
+  if (!originalTo || !originalTo.includes("@")) return;
+  const safe = applyEmailSafeMode([originalTo], originalSubject);
+  if (!safe) return;
+  const to = safe.to[0];
+  const subject = safe.subject;
 
   const graph = getGraphConfig();
   if (graph) {
@@ -494,7 +518,7 @@ export async function sendNotificationEmail(
     );
 
     const readableId = ticket?.requestId ?? ticketId;
-    const requestUrlBase = (process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "");
+    const requestUrlBase = appBaseUrl();
     const cost = ticket?.estimatedCost
       ? `${ticket.costCurrency ?? ""} ${ticket.estimatedCost}`.trim()
       : "";

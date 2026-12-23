@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -32,6 +33,7 @@ type UserForEdit = {
   team: TeamName | null;
   status: boolean;
   productionStatusAccess?: boolean;
+  insightsAccess?: string | null;
 };
 
 type EditUserFormProps = {
@@ -89,6 +91,8 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
   const [team, setTeam] = useState<TeamName | "">(user.team ?? "");
   const [status, setStatus] = useState(user.status);
   const [productionStatusAccess, setProductionStatusAccess] = useState(!!user.productionStatusAccess);
+  const [insightsAccess, setInsightsAccess] = useState(user.insightsAccess === "true");
+  const doaOn = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -112,7 +116,7 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
 
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await apiFetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -123,6 +127,7 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
           team: needsTeam && team ? team : null,
           status,
           productionStatusAccess,
+          ...(doaOn ? { insightsAccess } : {}),
         }),
       });
       const data = await res.json();
@@ -232,6 +237,15 @@ export function EditUserFormEnhanced({ user, roleLabels, roles }: EditUserFormPr
               </p>
             </div>
           </label>
+          {doaOn && (
+            <label className="mt-3 flex items-start gap-3 rounded-2xl border border-white/30 bg-white/35 p-4 text-sm dark:border-white/10 dark:bg-white/5">
+              <input type="checkbox" checked={insightsAccess} onChange={(e) => setInsightsAccess(e.target.checked)} className="mt-1 h-4 w-4" />
+              <div>
+                <p className="font-semibold text-slate-900 dark:text-slate-100">Insights</p>
+                <p className="mt-1 text-slate-500 dark:text-slate-300">Can open the reports page, which covers every request. Super Admins always have access.</p>
+              </div>
+            </label>
+          )}
         </SectionCard>
 
         {error ? <p className="text-sm font-medium text-red-600 dark:text-red-300">{error}</p> : null}

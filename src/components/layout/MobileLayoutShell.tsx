@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { TopNav } from "@/components/layout/TopNav";
 
 type MobileLayoutShellProps = {
   userEmail?: string | null;
   userRoles?: string[] | null;
   currentUserId?: string | null;
   canViewProductionStatus?: boolean;
+  canViewInsights?: boolean;
   headerSlot: React.ReactNode;
   children: React.ReactNode;
 };
@@ -17,10 +19,21 @@ export function MobileLayoutShell({
   userRoles,
   currentUserId,
   canViewProductionStatus,
+  canViewInsights,
   headerSlot,
   children,
 }: MobileLayoutShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Set at build time on deployments with the DoA version switched on (see next.config.mjs).
+  if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
+    return (
+      <div className="relative z-10 min-h-screen">
+        <TopNav userRoles={userRoles} canViewProductionStatus={canViewProductionStatus} canViewInsights={canViewInsights} headerSlot={headerSlot} />
+        <main className="mx-auto w-full max-w-7xl px-3 py-4 pb-8 sm:px-5 sm:py-6 lg:px-6" id="main-content">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="relative z-10 flex min-h-screen">

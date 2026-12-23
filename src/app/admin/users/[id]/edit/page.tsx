@@ -33,7 +33,7 @@ export default async function EditUserPage({
   const { id } = await params;
   await ensureProductionStatusAccessColumn();
   const user = await queryOne<User>(
-    "SELECT id, email, name, roles, team, status, production_status_access FROM users WHERE id = $1",
+    "SELECT id, email, name, roles, team, status, production_status_access, to_jsonb(users)->>'insights_access' AS insights_access FROM users WHERE id = $1",
     [id]
   );
   if (!user) notFound();

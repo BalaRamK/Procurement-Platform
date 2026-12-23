@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { PurchaseRequestForm } from "@/components/requests/PurchaseRequestForm";
+import { DoaRequestForm } from "@/components/doa/DoaRequestForm";
+import { doaEnabled } from "@/lib/doa/enabled";
 
 export default async function NewRequestPage() {
   const session = await getServerSession(authOptions);
@@ -10,6 +12,8 @@ export default async function NewRequestPage() {
   if (activeRole !== "REQUESTER" && activeRole !== "SUPER_ADMIN") {
     redirect("/dashboard");
   }
+
+  if (doaEnabled()) return <DoaRequestForm userTeam={session.user.team ?? null} />;
 
   const requesterName = session.user.name ?? session.user.email ?? "";
   const requesterEmail = session.user.email ?? "";

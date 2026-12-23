@@ -1,3 +1,5 @@
+import { doaEnabled } from "@/lib/doa/enabled";
+import { refreshPendingAssignees } from "@/lib/doa/requests";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -46,6 +48,7 @@ const patchSchema = z.object({
   team: z.union([z.enum(TEAM_NAMES), z.literal(""), z.null()]).optional().transform((v) => (v === "" ? null : v ?? undefined)),
   status: z.boolean().optional(),
   productionStatusAccess: z.boolean().optional(),
+  insightsAccess: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -145,7 +148,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const { userId, email, name, roles, team, status, productionStatusAccess } = parsed.data;
+  const { userId, email, name, roles, team, status, productionStatusAccess, insightsAccess } = parsed.data;
   if (productionStatusAccess !== undefined) await ensureProductionStatusAccessColumn();
 
   // Validate role/team combination when either is changing
@@ -198,6 +201,11 @@ export async function PATCH(req: NextRequest) {
     params.push(productionStatusAccess);
   }
 
+  if (insightsAccess !== undefined && doaEnabled()) {
+    update.push(`insights_access = $${i++}`);
+    params.push(insightsAccess);
+  }
+
   if (update.length === 0) {
     return NextResponse.json({ error: "No updates" }, { status: 400 });
   }
@@ -205,6 +213,7 @@ export async function PATCH(req: NextRequest) {
   update.push("updated_at = now()");
   params.push(userId);
   await query(`UPDATE users SET ${update.join(", ")} WHERE id = $${i}`, params);
+  if (status !== undefined && doaEnabled()) await refreshPendingAssignees();
   return NextResponse.json({ ok: true });
 }
 

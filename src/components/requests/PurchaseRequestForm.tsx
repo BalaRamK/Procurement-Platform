@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -305,7 +306,7 @@ export function PurchaseRequestForm({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/flow-assignees?team=" + encodeURIComponent(teamName))
+    apiFetch("/api/flow-assignees?team=" + encodeURIComponent(teamName))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data) {
@@ -330,7 +331,7 @@ export function PurchaseRequestForm({
     }
     const t = setTimeout(() => {
       setComponentSuggestionsLoading(true);
-      fetch("/api/zoho/items/search?q=" + encodeURIComponent(componentSearchQuery))
+      apiFetch("/api/zoho/items/search?q=" + encodeURIComponent(componentSearchQuery))
         .then((res) => (res.ok ? res.json() : { items: [] }))
         .then((data: { items?: Array<{ id: string; name: string | null; sku: string | null; rate: number | null; unit: string | null }> }) => {
           setComponentSuggestions(data.items ?? []);
@@ -354,7 +355,7 @@ export function PurchaseRequestForm({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/request-options")
+    apiFetch("/api/request-options")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
@@ -371,7 +372,7 @@ export function PurchaseRequestForm({
     setLookupLoading(true);
     setLastLookupResponse(null);
     try {
-      const res = await fetch("/api/zoho/items?sku=" + encodeURIComponent(sku.trim()) + "&debug=1");
+      const res = await apiFetch("/api/zoho/items?sku=" + encodeURIComponent(sku.trim()) + "&debug=1");
       const data = (await res.json()) as Record<string, unknown>;
       setLastLookupResponse(data);
       if (!res.ok) {
@@ -505,7 +506,7 @@ export function PurchaseRequestForm({
           zohoAvailable: li.zohoAvailable,
         }));
       }
-      const res = await fetch(mode === "edit" && ticketId ? `/api/requests/${ticketId}` : "/api/requests", {
+      const res = await apiFetch(mode === "edit" && ticketId ? `/api/requests/${ticketId}` : "/api/requests", {
         method: mode === "edit" ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -543,7 +544,7 @@ export function PurchaseRequestForm({
       if (attachments.length > 0 && ticket.id) {
         const formData = new FormData();
         attachments.forEach((file) => formData.append("files", file));
-        const uploadRes = await fetch(`/api/requests/${ticket.id}/attachments`, {
+        const uploadRes = await apiFetch(`/api/requests/${ticket.id}/attachments`, {
           method: "POST",
           body: formData,
         });
@@ -1352,7 +1353,7 @@ export function PurchaseRequestForm({
                           const term = (row.componentName || row.bomId || "").trim();
                           if (!term) return { ...row, zohoAvailable: false as boolean };
                           try {
-                            const res = await fetch("/api/zoho/items?sku=" + encodeURIComponent(term));
+                            const res = await apiFetch("/api/zoho/items?sku=" + encodeURIComponent(term));
                             const data = (await res.json()) as { found?: boolean };
                             return { ...row, zohoAvailable: !!data.found };
                           } catch {

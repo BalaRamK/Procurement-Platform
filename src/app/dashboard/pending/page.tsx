@@ -7,6 +7,7 @@ import { ProductionDashboardEnhanced } from "@/components/dashboard/ProductionDa
 import { query } from "@/lib/db";
 import type { Ticket, User } from "@/types/db";
 import { getPrimaryRole } from "@/types/db";
+import { withBase } from "@/lib/base-path";
 
 const TICKET_JOIN_REQ = `SELECT t.id, t.request_id AS "requestId", t.title, t.description, t.requester_name AS "requesterName",
   t.department, t.component_description AS "componentDescription", t.item_name AS "itemName", t.bom_id AS "bomId",
@@ -37,7 +38,7 @@ export default async function PendingApprovalsPage() {
   if (role === "REQUESTER") {
     const tickets = await query<Record<string, unknown>>(
       `SELECT id, request_id AS "requestId", title, status, requester_id AS "requesterId", updated_at AS "updatedAt"
-       FROM tickets WHERE requester_id = $1 AND status IN ('DRAFT', 'DELIVERED_TO_REQUESTER') ORDER BY updated_at DESC`,
+       FROM tickets WHERE requester_id = $1 AND status::text IN ('DRAFT', 'DELIVERED_TO_REQUESTER', 'RETURNED_FOR_DETAILS') ORDER BY updated_at DESC`,
       [session.user.id]
     );
     return (
@@ -126,7 +127,7 @@ export default async function PendingApprovalsPage() {
 
   return (
     <div className="card p-6 text-slate-600 backdrop-blur-md">
-      No pending view for your role. Use <a href="/dashboard" className="text-primary-600 hover:underline">Dashboard</a>.
+      No pending view for your role. Use <a href={withBase("/dashboard")} className="text-primary-600 hover:underline">Dashboard</a>.
     </div>
   );
 }

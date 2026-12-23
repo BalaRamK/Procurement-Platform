@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -210,7 +211,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
 
   function loadTemplates() {
     setLoading(true);
-    fetch("/api/admin/email-templates")
+    apiFetch("/api/admin/email-templates")
       .then((r) => r.json())
       .then((data) => {
         setTemplates(Array.isArray(data) ? data : []);
@@ -221,7 +222,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
 
   function loadLogs() {
     setLogsLoading(true);
-    fetch("/api/admin/email-logs")
+    apiFetch("/api/admin/email-logs")
       .then((r) => r.json())
       .then((data) => {
         setLogs(Array.isArray(data.logs) ? data.logs : []);
@@ -235,7 +236,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
   }
 
   function loadSmtpSettings() {
-    fetch("/api/admin/settings")
+    apiFetch("/api/admin/settings")
       .then((r) => r.json())
       .then((data: Record<string, string>) => {
         setSmtpForm({
@@ -261,7 +262,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
     setSmtpSaving(true);
     setSmtpResult(null);
     try {
-      const res = await fetch("/api/admin/settings", {
+      const res = await apiFetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(smtpForm),
@@ -280,7 +281,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
     setTestSending(true);
     setTestResult(null);
     try {
-      const res = await fetch("/api/admin/email-test", {
+      const res = await apiFetch("/api/admin/email-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ to: testEmail, subject: testSubject, body: testBody }),
@@ -349,7 +350,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
       };
       const url = editingId ? `/api/admin/email-templates/${editingId}` : "/api/admin/email-templates";
       const method = editingId ? "PATCH" : "POST";
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -372,7 +373,7 @@ export function EmailTemplateManagerView({ initialTab = "templates" }: { initial
   async function handleDelete(id: string) {
     if (!confirm("Delete this email template?")) return;
     try {
-      const res = await fetch(`/api/admin/email-templates/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/admin/email-templates/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete");
       loadTemplates();
       router.refresh();

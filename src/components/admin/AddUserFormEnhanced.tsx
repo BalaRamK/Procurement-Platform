@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/base-path";
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -126,7 +127,7 @@ export function AddUserFormEnhanced({ roles, roleLabels }: AddUserFormProps) {
           return;
         }
 
-        const res = await fetch("/api/admin/users", {
+        const res = await apiFetch("/api/admin/users", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -146,7 +147,7 @@ export function AddUserFormEnhanced({ roles, roleLabels }: AddUserFormProps) {
         return;
       }
 
-      const res = await fetch("/api/admin/users", {
+      const res = await apiFetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
