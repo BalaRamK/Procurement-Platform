@@ -107,7 +107,8 @@ function DoaSignIn() {
     // a wrong test password is explained next to the test form
     if (error === "AccessDenied") setNotice({ error: true, text: "This account does not have access. Contact IT." });
     else if (error && error !== "CredentialsSignin" && error !== "SessionRequired") setNotice({ error: true, text: "Sign-in did not finish. Try again, or contact IT if it keeps happening." });
-    else if (query.get("signedOut")) setNotice({ error: false, text: "You have signed out." });
+    else if (sessionStorage.getItem("signed-out")) setNotice({ error: false, text: "You have signed out." });
+    sessionStorage.removeItem("signed-out");
   }, []);
 
   return (
