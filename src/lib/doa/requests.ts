@@ -164,7 +164,8 @@ async function findSplit(client: PoolClient, ticketId: string, requesterId: stri
 
 /**
  * Sends a draft into the DoA flow, or re-sends one that was returned for details. Only the requester can do this.
- * A returned request whose route is unchanged goes back one step; if the route changed it starts again from the first step.
+ * A returned request goes back one step. It starts again from the first step if the route changed or the amount went
+ * up, so nobody's approval of a smaller amount carries over to a larger one.
  */
 export async function submitRequest(ticketId: string, given: RequestInput | null, actor: Actor) {
   return withTransaction(async (client) => {
@@ -182,17 +183,18 @@ export async function submitRequest(ticketId: string, given: RequestInput | null
     const split = await findSplit(client, ticketId, ticket.requesterId, route.totalInr, thresholds, input.expenseHead);
 
     let result = startFlow(steps);
-    let restarted = false;
+    let restarted: string | null = null;
     if (returned && ticket.returnedStepKey) {
       const before = await loadSteps(client, ticketId);
       // a different head, budget status or Legal flag is a different request, even when the steps happen to match
-      const previous = await queryOneClient<{ changed: boolean }>(
+      const previous = await queryOneClient<{ changed: boolean; higher: boolean }>(
         client,
-        "SELECT (doa_snapshot->>'expenseHead' IS DISTINCT FROM $2 OR doa_snapshot->>'budget' IS DISTINCT FROM $3 OR doa_snapshot->>'legalDocuments' IS DISTINCT FROM $4) AS changed FROM tickets WHERE id = $1",
-        [ticketId, input.expenseHead, input.budget, String(input.legalDocuments)]
+        "SELECT (doa_snapshot->>'expenseHead' IS DISTINCT FROM $2 OR doa_snapshot->>'budget' IS DISTINCT FROM $3 OR doa_snapshot->>'legalDocuments' IS DISTINCT FROM $4) AS changed, COALESCE($5::numeric(16,2) > amount_inr, false) AS higher FROM tickets WHERE id = $1",
+        [ticketId, input.expenseHead, input.budget, String(input.legalDocuments), route.totalInr]
       );
-      if (previous?.changed || routeChanged(before as RouteStep[], route.steps)) {
-        restarted = true;
+      if (previous?.changed || routeChanged(before as RouteStep[], route.steps)) restarted = "Approval route changed";
+      else if (previous?.higher) restarted = "The amount went up";
+      if (restarted) {
         await client.query("DELETE FROM ticket_approval_steps WHERE ticket_id = $1", [ticketId]);
       } else {
         result = resume(before, ticket.returnedStepKey, steps);
@@ -207,8 +209,8 @@ export async function submitRequest(ticketId: string, given: RequestInput | null
        WHERE id = $1`,
       [ticketId, STATUS[result.outcome], input.expenseHead, input.budget, input.legalDocuments, route.totalInr, route.largestItemInr, JSON.stringify({ ...snapshot, budget: input.budget, legalDocuments: input.legalDocuments, split })]
     );
-    await log(client, ticketId, actor, returned ? "resubmitted" : "submitted", restarted ? "Approval route changed; started again from the first step." : null);
-    return { status: STATUS[result.outcome], steps: result.steps, restarted };
+    await log(client, ticketId, actor, returned ? "resubmitted" : "submitted", restarted ? `${restarted}; started again from the first step.` : null);
+    return { status: STATUS[result.outcome], steps: result.steps, restarted: !!restarted };
   });
 }
 

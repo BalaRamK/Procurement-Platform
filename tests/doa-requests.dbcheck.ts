@@ -51,12 +51,20 @@ async function main() {
   const secondUser = (await queryOne<{ id: string; email: string }>("SELECT id, email FROM users WHERE id = $1", [second.assigneeIds[0]]))!;
   await decide(b, "redo", secondUser, "fix the price");
   assert.equal(await status(b), "RETURNED_FOR_DETAILS");
-  const same = await submitRequest(b, input(550000), requester);
+  const same = await submitRequest(b, input(450000), requester);
   assert.equal(same.restarted, false);
   assert.equal((await active(b))[0].stepKey, first.stepKey);
   const cleared = await queryOne<{ actedBy: string | null }>("SELECT acted_by FROM ticket_approval_steps WHERE ticket_id = $1 AND step_key = $2", [b, first.stepKey]);
   assert.equal(cleared!.actedBy, null);
   console.log("PASS reject and redo goes back one step and clears the old decision");
+
+  await decide(b, "redo", firstUser, "same again");
+  assert.equal((await submitRequest(b, input(450000), requester)).restarted, false);
+  await decide(b, "approve", firstUser);
+  await decide(b, "redo", secondUser, "price is out of date");
+  assert.equal((await submitRequest(b, input(460000), requester)).restarted, true);
+  assert.equal((await active(b))[0].stepKey, first.stepKey);
+  console.log("PASS a higher amount starts again from the first step, even on the same route");
 
   await decide(b, "redo", firstUser, "now much bigger");
   const bigger = await submitRequest(b, input(6000000), requester);
