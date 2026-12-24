@@ -9,7 +9,7 @@ import { actionText, loadExtras } from "@/lib/doa/views";
 import { PrintButton } from "@/components/doa/PrintButton";
 import { dateTime, money, words } from "@/components/doa/ui";
 import { ItemsTable } from "@/components/requests/ItemsTable";
-import { plainStatus } from "@/components/ui/StatusBadge";
+import { plainStatus } from "@/lib/constants";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 
 export const dynamic = "force-dynamic";

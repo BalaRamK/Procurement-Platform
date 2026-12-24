@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
-import { mkdir, stat, writeFile } from "fs/promises";
-import { join } from "path";
+import { mkdir, rm, stat, writeFile } from "fs/promises";
+import { isAbsolute, join, relative } from "path";
 
 export const ATTACHMENT_UPLOAD_ROOT =
   process.env.ATTACHMENT_UPLOAD_DIR || join(process.cwd(), "uploads", "request-attachments");
@@ -66,6 +66,19 @@ export async function saveTicketAttachment(ticketId: string, file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
   await writeFile(filePath, buffer);
   return { storedName, filePath, sizeBytes: buffer.length };
+}
+
+/**
+ * Removes a stored file only if it is inside this installation's upload folder. A copied database (the test
+ * site) still holds the original's full paths, and removing through those would delete the original's files.
+ */
+export async function removeStoredFile(filePath: string) {
+  const inside = relative(ATTACHMENT_UPLOAD_ROOT, filePath);
+  if (!inside || inside.startsWith("..") || isAbsolute(inside)) {
+    console.warn("[attachment] left a file outside the upload folder in place");
+    return;
+  }
+  await rm(filePath, { force: true });
 }
 
 export async function getAttachmentStorageUsage() {

@@ -41,3 +41,11 @@ export const STATUS_LABELS: Record<string, string> = {
   PENDING_DOA_APPROVAL: "Pending Approval",
   RETURNED_FOR_DETAILS: "Returned for Details",
 };
+
+/** The words the new version uses for each status. Here rather than with the badge so server pages can use them too. */
+const PLAIN_STATUS: Record<string, string> = {
+  DRAFT: "Draft", PENDING_DOA_APPROVAL: "Waiting for approval", RETURNED_FOR_DETAILS: "Sent back",
+  ASSIGNED_TO_PRODUCTION: "To be ordered", ORDER_PLACED: "Ordered", DELIVERED_TO_REQUESTER: "Delivered",
+};
+
+export const plainStatus = (status: string) => PLAIN_STATUS[status] ?? STATUS_LABELS[status] ?? status;

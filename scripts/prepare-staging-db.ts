@@ -6,7 +6,9 @@
  *  - disables every user except the testers you name (so nobody else can sign in to the test site);
  *  - makes sure the testers are enabled;
  *  - blanks the saved mail settings (SMTP host, user, password, proxy), so the copy cannot send real email;
- *  - removes the saved Microsoft connection used by the Production Status sync.
+ *  - removes the saved Microsoft connection used by the Production Status sync;
+ *  - points attachment records at this site's own upload folder, so it can never remove a live file.
+ *    Copy the files there yourself (see docs/STAGING-SETUP.md).
  *
  * Safety: refuses to run unless APP_ENV=staging and the database name contains "staging", "new" or "test".
  *
@@ -17,6 +19,7 @@
  */
 import { config } from "dotenv";
 import { Pool } from "pg";
+import { join } from "path";
 
 config({ path: ".env" });
 config({ path: ".env.local" });
@@ -68,11 +71,16 @@ async function main() {
     const smtpKeys = (await pool.query<{ key: string }>("SELECT key FROM app_settings WHERE key LIKE 'smtp\\_%' AND value IS NOT NULL")).rows;
     const hasMsConnection = (await pool.query("SELECT to_regclass('production_status_auth') AS t")).rows[0].t !== null;
 
+    const uploadDir = (process.env.ATTACHMENT_UPLOAD_DIR || join(process.cwd(), "uploads", "request-attachments")).replace(/\/+$/, "");
+    const elsewhere = "left(file_path, length($1) + 1) <> $1 || '/'";
+    const toRepoint = Number((await pool.query(`SELECT count(*) FROM ticket_attachments WHERE ${elsewhere}`, [uploadDir])).rows[0].count);
+
     console.log(`${apply ? "APPLYING" : "DRY RUN"} on database "${dbName}"`);
     console.log(`- users: ${totalUsers} total, ${toDisable} will be disabled, testers found: ${found.length} of ${allow.length}`);
     if (missing.length > 0) console.log(`  not in the database (add them in User access later): ${missing.join(", ")}`);
     console.log(`- mail settings: ${keepSmtp ? "kept" : `${smtpKeys.length} saved value(s) will be blanked`}`);
     console.log(`- Microsoft connection for the Production Status sync: ${hasMsConnection ? "will be removed" : "none present"}`);
+    console.log(`- attachment records: ${toRepoint} will be pointed at ${uploadDir}`);
 
     if (!apply) {
       console.log("Nothing changed. Add --apply to do this.");
@@ -86,6 +94,8 @@ async function main() {
       await client.query("UPDATE users SET status = true, updated_at = now() WHERE lower(email) = ANY($1)", [allow]);
       if (!keepSmtp) await client.query("UPDATE app_settings SET value = NULL, updated_at = now() WHERE key LIKE 'smtp\\_%'");
       if (hasMsConnection) await client.query("DELETE FROM production_status_auth");
+      // keeps the last two parts of each path: the request's folder and the file
+      await client.query(`UPDATE ticket_attachments SET file_path = $1 || '/' || regexp_replace(file_path, '^.*/([^/]+/[^/]+)$', '\\1') WHERE ${elsewhere}`, [uploadDir]);
       await client.query("COMMIT");
       console.log("Done.");
     } catch (e) {

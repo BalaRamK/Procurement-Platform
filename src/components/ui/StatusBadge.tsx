@@ -1,6 +1,6 @@
 "use client";
 
-import { STATUS_LABELS } from "@/lib/constants";
+import { STATUS_LABELS, plainStatus } from "@/lib/constants";
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: "bg-slate-400/20 text-slate-700 border-slate-300/40 dark:bg-slate-500/25 dark:text-slate-200 dark:border-slate-400/40",
@@ -50,14 +50,6 @@ const STATUS_TONE: Record<string, string> = {
   DRAFT: "grey", CLOSED: "grey", RETURNED_FOR_DETAILS: "orange", REJECTED: "red", WITHDRAWN: "grey", ASSIGNED_TO_PRODUCTION: "blue", ORDER_PLACED: "blue",
   DELIVERED_TO_REQUESTER: "orange", CONFIRMED_BY_REQUESTER: "green",
 };
-
-/** The words the new version uses for each status. */
-const PLAIN: Record<string, string> = {
-  DRAFT: "Draft", PENDING_DOA_APPROVAL: "Waiting for approval", RETURNED_FOR_DETAILS: "Sent back",
-  ASSIGNED_TO_PRODUCTION: "To be ordered", ORDER_PLACED: "Ordered", DELIVERED_TO_REQUESTER: "Delivered",
-};
-
-export const plainStatus = (status: string) => PLAIN[status] ?? STATUS_LABELS[status] ?? status;
 
 export function Chip({ tone, children }: { tone: string; children: React.ReactNode }) {
   const [chip, dot] = TONE[tone] ?? TONE.grey;

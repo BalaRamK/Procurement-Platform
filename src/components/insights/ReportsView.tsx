@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import Link from "next/link";
 import { userHasInsightsAccess } from "@/lib/insights-access";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { STATUS_LABELS } from "@/lib/constants";
+import { STATUS_LABELS, plainStatus } from "@/lib/constants";
 import { OpenTicketsReportDownload } from "@/components/admin/OpenTicketsReportDownload";
 import { OPEN_TICKET_REPORT_HEADERS, OPEN_TICKET_REPORT_SQL, toOpenTicketReportRows, type OpenTicketReportSource } from "@/lib/open-ticket-report";
 import { InsightsView } from "./InsightsView";
@@ -80,7 +80,7 @@ export async function ReportsView() {
       <InsightsView
         kpis={[["Total requests", String(total)], ["In progress", String(inProgress)], ["Closed or rejected", String(closedOrRejected)], ["Attachment storage", formatBytes(attachmentStorage.bytes), `${attachmentStorage.files} files`]]}
         levels={Array.from(levels, ([label, v]) => ({ label, ...v }))}
-        statuses={LIFECYCLE_ORDER.map((s) => ({ label: s === "DRAFT" ? "Draft" : STATUS_LABELS[s] ?? s, count: byStatus[s] })).filter((s) => s.count > 0)}
+        statuses={LIFECYCLE_ORDER.map((s) => ({ label: plainStatus(s), count: byStatus[s] })).filter((s) => s.count > 0)}
         report={openTicketReportRows}
       />
     );

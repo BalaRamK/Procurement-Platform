@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rm } from "fs/promises";
+import { removeStoredFile } from "@/lib/attachments";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { query, queryClient, queryOne, withTransaction } from "@/lib/db";
@@ -160,7 +160,7 @@ export async function DELETE(
 
   await Promise.all(
     attachments.map((attachment) =>
-      rm(attachment.filePath, { force: true }).catch((error) => {
+      removeStoredFile(attachment.filePath).catch((error) => {
         console.warn("[draft delete] attachment file removal failed", error);
       })
     )

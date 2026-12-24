@@ -6,7 +6,7 @@ import { DownloadCsv } from "@/components/doa/DownloadCsv";
 import { PhoneTabs } from "@/components/doa/PhoneTabs";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PRIORITIES, TEAM_NAMES } from "@/types/db";
-import { STATUS_LABELS } from "@/lib/constants";
+import { plainStatus } from "@/lib/constants";
 import { FilterSelect } from "./FilterSelect";
 
 export type RequestsParams = { q?: string; view?: string; scope?: string; team?: string; priority?: string; over?: string; state?: string; sort?: string; n?: string };
@@ -85,7 +85,7 @@ export async function RequestsView({ viewer, params }: { viewer: Viewer; params:
     return q.size ? `/dashboard?${q}` : "/dashboard";
   };
   const canRaise = viewer.role === "REQUESTER" || viewer.role === "SUPER_ADMIN";
-  const csv = list.map((t) => [t.requestId ?? "Draft", t.title, t.requesterName, words(t.team), t.project, t.amount ?? "", t.currency, STATUS_LABELS[t.status] ?? t.status, waitingOn(t) ?? "", waitingOn(t) ? t.days : "", t.needBy ?? ""]);
+  const csv = list.map((t) => [t.requestId ?? "Draft", t.title, t.requesterName, words(t.team), t.project, t.amount ?? "", t.currency, plainStatus(t.status), waitingOn(t) ?? "", waitingOn(t) ? t.days : "", t.needBy ?? ""]);
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
-import { readFile, rm } from "fs/promises";
+import { readFile } from "fs/promises";
+import { removeStoredFile } from "@/lib/attachments";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -82,7 +83,7 @@ export async function DELETE(
   if (!attachment) return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
 
   await query("DELETE FROM ticket_attachments WHERE id = $1 AND ticket_id = $2", [attachmentId, ticketId]);
-  await rm(attachment.filePath, { force: true }).catch((error) => {
+  await removeStoredFile(attachment.filePath).catch((error) => {
     console.warn("[attachment delete] file removal failed", error);
   });
   if (doaEnabled()) {

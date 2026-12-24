@@ -79,7 +79,7 @@ npx tsx scripts/prepare-staging-db.ts --allow bala.k@qnulabs.com --apply \
 It ends with `Done: 29 personas, 19 position assignments.` Only the people after `--allow` can sign in with Microsoft; to add testers, list them
 separated by commas and run the line again **with every tester in it**, then run the personas line again (it turns the personas back on).
 
-Optional, so that attachments on older requests open:
+Copy the attachments, so that files on older requests open. The step above pointed the test database at this copy:
 ```bash
 cp -a ~/Procurement-Platform/uploads/request-attachments/. ~/uploads-new/
 ```
