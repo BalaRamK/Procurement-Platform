@@ -1,3 +1,4 @@
+import { doaEnabled } from "@/lib/doa/enabled";
 import "@/lib/proxy"; // apply HTTP/HTTPS proxy from env before any outbound requests
 import type { NextAuthOptions } from "next-auth";
 import AzureADProvider from "next-auth/providers/azure-ad";
@@ -195,6 +196,8 @@ export const authOptions: NextAuthOptions = {
   // NextAuth uses this address as written when it redirects, so it needs the base path itself.
   pages: {
     signIn: withBase("/auth/signin"),
+    // the new version has its own sign-out page, and shows sign-in errors on the sign-in page
+    ...(doaEnabled() ? { signOut: withBase("/auth/signout"), error: withBase("/auth/signin") } : {}),
   },
   cookies: authCookies(),
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },

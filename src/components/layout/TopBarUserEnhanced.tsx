@@ -186,7 +186,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
               <div className="space-y-2 p-3">
                 {doa && <Link href="/away" className="btn-secondary w-full" onClick={() => setOpen(false)}>Away dates</Link>}
                 <Link
-                  href="/api/auth/signout"
+                  href={doa ? "/auth/signout" : "/api/auth/signout"}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/30 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
                   onClick={() => setOpen(false)}
                 >

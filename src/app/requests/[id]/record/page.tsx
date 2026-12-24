@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -55,7 +56,7 @@ export default async function ApprovalRecordPage({ params }: { params: Promise<{
   return (
     <div className="mx-auto max-w-3xl space-y-5 bg-white p-6 text-[13.5px] print:max-w-none print:p-0">
       <div className="flex items-center justify-between gap-4 print:hidden"><Link className="q-link" href={`/requests/${id}`}>Back to the request</Link><PrintButton /></div>
-      <header className="block border-b border-[#050404] pb-3"><p className="font-semibold">QNu Labs · Approval record</p><h1 className="!text-[22px]">{t.title}</h1></header>
+      <header className="block border-b border-[#050404] pb-3">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={withBase("/brand/qnu-mark.png")} alt="QNu" width={546} height={128} className="h-[22px] w-auto" /><p className="mt-2 font-semibold">Approval record</p><h1 className="!text-[22px]">{t.title}</h1></header>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-xs text-[#566074]">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
       {t.reason && <section><h2 className="!text-[15px]">Why it is needed</h2><p className="whitespace-pre-line">{t.reason}</p></section>}
       <section><h2 className="mb-1 !text-[15px]">Items</h2><ItemsTable items={extras.items} currency={currency} total={t.amount} /></section>

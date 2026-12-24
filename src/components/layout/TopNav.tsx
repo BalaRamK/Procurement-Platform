@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import { apiFetch } from "@/lib/base-path";
+import { apiFetch, withBase } from "@/lib/base-path";
 import { asRolesArray } from "@/types/db";
 import { Icon } from "@/components/doa/ui";
 import { NotificationBell } from "./NotificationBell";
@@ -71,10 +71,9 @@ export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionS
   return (
     <header className="q-dark sticky top-0 z-30 bg-[#050404] text-white">
       <div className="flex h-14 items-center gap-3 px-4 lg:gap-6 lg:px-6">
-        <Link href="/inbox" aria-label="QNu Procurement, go to the inbox" className="flex shrink-0 items-baseline gap-3">
-          <span aria-hidden="true" className="q-figure flex items-center !font-semibold text-[18px] !tracking-[.22em] !text-white">
-            Q<svg width="17" height="10" viewBox="0 0 17 10" fill="none" stroke="#F76641" strokeWidth="1.8" className="mr-[.22em]"><path d="M0 5h15M11 1l4 4-4 4" /></svg>NU
-          </span>
+        <Link href="/inbox" aria-label="QNu Procurement, go to the inbox" className="flex shrink-0 items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={withBase("/brand/qnu-mark-on-dark.png")} alt="" width={546} height={128} className="h-[18px] w-auto self-center" />
           <span aria-hidden="true" className="hidden font-mono text-[10.5px] tracking-[.16em] text-[#8A91A0] sm:inline lg:hidden xl:inline">PROCUREMENT</span>
         </Link>
 

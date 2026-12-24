@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { apiFetch, withBase } from "@/lib/base-path";
 
@@ -95,29 +96,49 @@ function getCallbackUrl() {
   }
 }
 
+/** The new version's sign-in page. */
+function DoaSignIn() {
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const error = query.get("error");
+    // a wrong test password is explained next to the test form
+    if (error === "AccessDenied") setNotice({ error: true, text: "This account does not have access. Contact IT." });
+    else if (error && error !== "CredentialsSignin" && error !== "SessionRequired") setNotice({ error: true, text: "Sign-in did not finish. Try again, or contact IT if it keeps happening." });
+    else if (query.get("signedOut")) setNotice({ error: false, text: "You have signed out." });
+  }, []);
+
+  return (
+    <AuthShell>
+      <h1>Sign in</h1>
+      <p className="mt-1.5 text-[#566074]">Use your QNu work account.</p>
+      {notice && (
+        <p role={notice.error ? "alert" : "status"} className={`mt-4 rounded-md border px-3 py-2 text-sm ${notice.error ? "border-[#F4B4AE] bg-[#FEF3F2] text-[#B42318]" : "border-[#A9DCC0] bg-[#F0FAF4] text-[#175C36]"}`}>
+          {notice.text}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void signIn("azure-ad", { callbackUrl: getCallbackUrl() });
+        }}
+        className="btn-secondary mt-6 w-full !min-h-[48px]"
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="#F25022" d="M0 0h7.6v7.6H0z" /><path fill="#7FBA00" d="M8.4 0H16v7.6H8.4z" /><path fill="#00A4EF" d="M0 8.4h7.6V16H0z" /><path fill="#FFB900" d="M8.4 8.4H16V16H8.4z" /></svg>
+        {busy ? "Opening Microsoft\u2026" : "Sign in with Microsoft"}
+      </button>
+      <TestSignIn />
+      <p className="mt-6 text-[13px] text-[#566074]">No access yet? Contact IT.</p>
+    </AuthShell>
+  );
+}
+
 export default function SignInPage() {
-  if (doa) {
-    return (
-      <main id="main-content" className="flex min-h-[calc(100dvh-var(--q-top)+56px)] items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[420px]">
-          <p className="q-dark flex items-center justify-between rounded-t-lg bg-[#050404] px-6 py-4 sm:px-8">
-            <span aria-label="QNu" className="q-figure flex items-center text-[18px] !font-semibold !tracking-[.22em] !text-white">Q<svg aria-hidden="true" width="17" height="10" viewBox="0 0 17 10" fill="none" stroke="#F76641" strokeWidth="1.8" className="mr-[.22em]"><path d="M0 5h15M11 1l4 4-4 4" /></svg>NU</span>
-            <span className="font-mono text-[10.5px] tracking-[.16em] text-[#8A91A0]">PROCUREMENT</span>
-          </p>
-          <div className="card !rounded-t-none p-6 sm:p-8">
-            <h1>Sign in</h1>
-            <p className="mt-1.5 text-[#566074]">Use your company account to continue.</p>
-            <button type="button" onClick={() => signIn("azure-ad", { callbackUrl: getCallbackUrl() })} className="btn-secondary mt-6 w-full !min-h-[44px]">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="#F25022" d="M0 0h7.6v7.6H0z" /><path fill="#7FBA00" d="M8.4 0H16v7.6H8.4z" /><path fill="#00A4EF" d="M0 8.4h7.6V16H0z" /><path fill="#FFB900" d="M8.4 8.4H16V16H8.4z" /></svg>
-              Sign in with Microsoft
-            </button>
-            <TestSignIn />
-            <p className="mt-6 text-[13px] text-[#566074]">Contact IT if you need access.</p>
-          </div>
-        </div>
-      </main>
-    );
-  }
+  if (doa) return <DoaSignIn />;
   return (
     <div className="relative z-10 flex min-h-screen items-center justify-center bg-[#0f0f12] px-4 py-8 dark:bg-[#0f0f12]">
       {/* Theme toggle: top-right */}
