@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { query, queryOne } from "../src/lib/db";
 import { decide, submitRequest } from "../src/lib/doa/requests";
 import { recordOrder, remind, reportProblem, withdraw } from "../src/lib/doa/lifecycle";
+import { inboxCounts, listTickets, visibleSql } from "../src/lib/doa/views";
+import { canAccessTicket, isReadOnlyViewer } from "../src/lib/ticket-access";
 import type { RequestInput } from "../src/lib/doa/types";
 
 async function user(local: string) {
@@ -154,6 +156,30 @@ async function main() {
   for (const needed of ["HEAD_INNOVATION", "CTO", "FC", "CFO", "CEO"]) assert.ok(took.some((s) => s.positionCode === needed), `${needed} approved`);
   assert.equal(await status(g), "ASSIGNED_TO_PRODUCTION");
   console.log("PASS a budget correction still asks everyone the new route names");
+  // what the requester changed after a send back is noted for whoever approves next
+  const h = await priced(100000);
+  const sender = (await queryOne<{ id: string; email: string }>("SELECT id, email FROM users WHERE id = $1", [(await active(h))[0].assigneeIds[0]]))!;
+  await decide(h, "redo", sender, "cheaper one please");
+  await query("UPDATE ticket_line_items SET cost_per_item = 90000 WHERE ticket_id = $1", [h]);
+  await query("UPDATE tickets SET estimated_cost = 90000, title = 'Cheaper part' WHERE id = $1", [h]);
+  await submitRequest(h, input(90000), requester);
+  const note = (await queryOne<{ remarks: string }>("SELECT remarks FROM approval_logs WHERE ticket_id = $1 AND action = 'resubmitted'", [h]))!.remarks;
+  assert.match(note, /Title: t → Cheaper part/);
+  assert.match(note, /Part, unit price: ₹1,00,000 → ₹90,000/);
+  console.log("PASS a resubmitted request lists what changed");
+
+  // an auditor reads submitted requests, not drafts, and has nothing to do
+  const auditor = await user("auditor");
+  const unsent = await draft(requester.id);
+  const viewer = { id: auditor.id, role: "AUDITOR" as const, team: null };
+  const seen = (await listTickets(viewer, visibleSql(viewer), {}, undefined, 1000)).map((t) => t.id);
+  assert.ok(seen.includes(h) && seen.includes(a) && !seen.includes(unsent));
+  assert.equal((await inboxCounts(viewer)).todo, 0);
+  const ticket = { requesterId: requester.id, status: "PENDING_DOA_APPROVAL" as const, teamName: "INNOVATION" as const };
+  assert.equal(await canAccessTicket(["AUDITOR"], null, ticket, h, auditor.id), true);
+  assert.equal(await isReadOnlyViewer(["AUDITOR"], null, ticket, h, auditor.id), true);
+  await assert.rejects(decide(h, "approve", auditor));
+  console.log("PASS an auditor can read and cannot decide");
   process.exit(0);
 }
 

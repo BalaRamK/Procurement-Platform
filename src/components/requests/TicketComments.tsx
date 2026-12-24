@@ -37,7 +37,7 @@ function formatCommentBody(body: string): React.ReactNode {
 /** A logged step (approved, sent back, ordered) shown in the same list as the comments in the new design. */
 export type ActivityEvent = { id: string; who: string; text: string; remarks: string | null; at: string };
 
-export function TicketComments({ ticketId, events }: { ticketId: string; events?: ActivityEvent[] }) {
+export function TicketComments({ ticketId, events, readOnly = false }: { ticketId: string; events?: ActivityEvent[]; readOnly?: boolean }) {
   const router = useRouter();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,14 +186,14 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
     return (
       <section className="card p-5">
         <h2 className="mb-1">History and questions</h2>
-        <p className="mb-3 text-[13px] text-[#566074]">Ask or comment. Whoever it is waiting on, or the requester, is told.</p>
-        <form onSubmit={handleSubmit} className="flex items-start gap-2">
+        <p className="mb-3 text-[13px] text-[#566074]">{readOnly ? "Read only." : "Ask or comment. Whoever it is waiting on, or the requester, is told."}</p>
+        {!readOnly && <form onSubmit={handleSubmit} className="flex items-start gap-2">
           <div className="relative min-w-0 flex-1">
             <textarea ref={textareaRef} rows={1} value={body} onChange={handleBodyChange} onKeyDown={handleKeyDown} aria-label="Comment" placeholder="Comment, @ to mention" className="input-base block h-10 resize-y" />
             {mentionList}
           </div>
           <button type="submit" disabled={submitting || !body.trim()} className="btn-secondary">{submitting ? "Posting…" : "Post"}</button>
-        </form>
+        </form>}
         {failed && <p role="alert" className="mt-2 text-[13px] text-[#B42318]">{failed}</p>}
         <ul className="mt-4 space-y-3.5">
           {loading && <li className="text-[13.5px] text-[#566074]">Loading comments…</li>}
@@ -203,7 +203,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
               <Avatar name={f.who} size={26} />
               <div className="min-w-0">
                 <p><span className="font-medium">{f.who}</span>{f.text ? ` ${f.text}` : ""} <span className="text-[#566074]">· {dateTime(f.at)}</span></p>
-                {f.body && <p className="break-words text-[#2B2F3A]">{f.body}</p>}
+                {f.body && <p className="whitespace-pre-line break-words text-[#2B2F3A]">{f.body}</p>}
               </div>
             </li>
           ))}
@@ -237,7 +237,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
         )}
       </div>
       {failed && <p role="alert" className="px-6 pt-3 text-sm text-red-600">{failed}</p>}
-      <form onSubmit={handleSubmit} className="card-header border-t border-white/25 px-6 py-4 dark:border-white/10">
+      {!readOnly && <form onSubmit={handleSubmit} className="card-header border-t border-white/25 px-6 py-4 dark:border-white/10">
         <div className="relative">
           <textarea
             ref={textareaRef}
@@ -271,7 +271,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
         <button type="submit" disabled={submitting || !body.trim()} className="btn-primary mt-3">
           {submitting ? "Sending…" : "Add comment"}
         </button>
-      </form>
+      </form>}
     </div>
   );
 }

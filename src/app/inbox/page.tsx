@@ -9,7 +9,8 @@ import { PhoneTabs } from "@/components/doa/PhoneTabs";
 import { InboxDetail } from "@/components/inbox/InboxDetail";
 import { InboxKeys } from "@/components/inbox/InboxKeys";
 import { Chip, StatusBadge } from "@/components/ui/StatusBadge";
-import { getPrimaryRole } from "@/types/db";
+import { isReadOnlyViewer } from "@/lib/ticket-access";
+import { getPrimaryRole, type TeamName, type TicketStatus } from "@/types/db";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const at = Math.max(0, rows.findIndex((r) => r.id === params.id));
   const selected = rows[at];
   const chosen = !!params.id && selected?.id === params.id;
+  const readOnly = !!selected && (await isReadOnlyViewer(user.roles, (user.team ?? null) as TeamName | null,
+    { requesterId: selected.requesterId, status: selected.status as TicketStatus, teamName: selected.team as TeamName }, selected.id, user.id));
   const href = (next: { view?: string; f?: string | null; id?: string; n?: number }) => {
     const q = new URLSearchParams({ view: next.view ?? view });
     const f = next.f === undefined ? filter?.[0] : next.f;
@@ -126,7 +129,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section aria-label="Selected request" className={`min-w-0 flex-1 flex-col bg-white lg:flex lg:overflow-y-auto ${chosen ? "flex min-h-[calc(100dvh-var(--q-top))]" : "hidden"}`}>
-        {selected ? <InboxDetail ticket={selected} userId={user.id} buyer={!!user.roles?.some((r) => r === "PRODUCTION" || r === "SUPER_ADMIN")} position={view === "todo" ? `${at + 1} of ${rows.length}` : ""} /> : <p className="m-auto p-8 text-[#566074]">Choose a request to see it here.</p>}
+        {selected ? <InboxDetail ticket={selected} userId={user.id} buyer={!!user.roles?.some((r) => r === "PRODUCTION" || r === "SUPER_ADMIN")} position={view === "todo" ? `${at + 1} of ${rows.length}` : ""} readOnly={readOnly} /> : <p className="m-auto p-8 text-[#566074]">Choose a request to see it here.</p>}
       </section>
       <InboxKeys prev={at > 0 ? href({ id: rows[at - 1].id }) : null} next={rows[at + 1] ? href({ id: rows[at + 1].id }) : null} />
     </div>

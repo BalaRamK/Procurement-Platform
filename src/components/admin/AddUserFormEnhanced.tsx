@@ -21,6 +21,7 @@ const ROLE_HELP: Partial<Record<UserRole, string>> = {
   CFO: "Approves finance-stage requests across teams.",
   CDO: "Owns the final approval before procurement begins.",
   PRODUCTION: "Fulfills approved requests and marks delivery.",
+  AUDITOR: "Reads every submitted request, its files and history. Cannot change anything.",
   SUPER_ADMIN: "Manages users, settings, and templates.",
 };
 

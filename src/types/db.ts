@@ -13,6 +13,7 @@ export const USER_ROLES = [
   "CFO",
   "CDO",
   "PRODUCTION",
+  "AUDITOR",
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
@@ -68,6 +69,7 @@ const ROLE_ORDER: UserRole[] = [
   "FUNCTIONAL_HEAD",
   "VERTICAL_OWNER",
   "REQUESTER",
+  "AUDITOR",
 ];
 
 export function getPrimaryRole(roles: UserRole[] | null | undefined): UserRole {

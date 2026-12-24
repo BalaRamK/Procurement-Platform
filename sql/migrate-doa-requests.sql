@@ -74,3 +74,9 @@ CREATE TABLE IF NOT EXISTS settings_history (
   old_value TEXT,
   new_value TEXT
 );
+
+-- The request as it was when it was sent back, so the next approvers can be shown what the requester changed.
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS returned_snapshot JSONB;
+
+-- Read-only access to every submitted request, for auditors.
+ALTER TYPE "UserRole" ADD VALUE IF NOT EXISTS 'AUDITOR';

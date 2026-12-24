@@ -30,6 +30,18 @@ export async function hasTicketInvolvement(ticketId: string, userId: string | nu
   return !!step?.involved;
 }
 
+/** True when the person can open a request only because they are an auditor, so they may not add to it. */
+export async function isReadOnlyViewer(
+  roles: UserRole[] | null | undefined,
+  userTeam: TeamName | null,
+  ticket: { requesterId: string; status: TicketStatus; teamName: TeamName },
+  ticketId: string,
+  currentUserId: string
+) {
+  if (!roles?.includes("AUDITOR")) return false;
+  return !(await canAccessTicket(roles.filter((r) => r !== "AUDITOR"), userTeam, ticket, ticketId, currentUserId));
+}
+
 /** True while a DoA approval step is waiting on this user (they may attach files, such as the Board resolution). */
 export async function isActiveStepAssignee(ticketId: string, userId: string) {
   if (!doaEnabled()) return false;

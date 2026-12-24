@@ -5,6 +5,7 @@ import { actionText, listTickets, loadExtras, loadRoute, type Route } from "@/li
 import { canWithdraw, REAPPROVAL_MARGIN } from "@/lib/doa/lifecycle";
 import { progress } from "@/lib/doa/progress";
 import type { SplitFlag } from "@/lib/doa/split";
+import { Changes } from "@/components/doa/Changes";
 import { DecisionButtons } from "@/components/doa/DecisionButtons";
 import { Files } from "@/components/doa/Files";
 import { MarkDelivered, Receipt, RecordOrder, RequestMenu } from "@/components/doa/RequestActions";
@@ -15,7 +16,7 @@ import { ItemsTable } from "./ItemsTable";
 import { TicketComments } from "./TicketComments";
 
 type Props = {
-  ticketId: string; userId: string; isAdmin: boolean; isProduction: boolean; l1Skipped: boolean; canUpload: boolean; canDeleteFiles: boolean;
+  ticketId: string; userId: string; isAdmin: boolean; isProduction: boolean; l1Skipped: boolean; canUpload: boolean; canDeleteFiles: boolean; readOnly: boolean;
   facts: [string, string][]; rejection: { by: string | null; stage: string | null; remarks: string } | null; quote: string | null;
   /** Buttons for requests still going through the earlier approval route. */
   actions: React.ReactNode;
@@ -43,7 +44,7 @@ function Banner({ tone, title, text }: { tone: keyof typeof TONES; title: string
 
 const day = (iso: string | null) => (iso ? longDate(`${iso}T12:00:00+05:30`) : "");
 
-export async function RequestView({ ticketId, userId, isAdmin, isProduction, l1Skipped, canUpload, canDeleteFiles, facts, rejection, quote, actions }: Props) {
+export async function RequestView({ ticketId, userId, isAdmin, isProduction, l1Skipped, canUpload, canDeleteFiles, readOnly, facts, rejection, quote, actions }: Props) {
   // access was decided by the page, so this only loads the row
   const [t] = await listTickets({ id: userId, role: "SUPER_ADMIN", team: null }, "$1::uuid IS NOT NULL", { id: ticketId }, undefined, 1);
   if (!t) notFound();
@@ -100,6 +101,7 @@ export async function RequestView({ ticketId, userId, isAdmin, isProduction, l1S
       <WhereItIs status={t.status} days={t.days} route={route} requester={t.requesterName} rejection={rejection}
         reason={extras.activity.find((a) => a.action === "withdrawn")?.remarks ?? null} more={more} />
       {canEdit && <Link className="btn-primary" href={`/requests/${ticketId}/edit`}>{t.status === "DRAFT" ? "Finish and submit" : "Correct and resubmit"}</Link>}
+      <Changes status={t.status} activity={extras.activity} />
       <SplitWarning split={more?.split ?? null} />
       {quote && <p className="rounded-md bg-[#FFF3DB] px-4 py-3 text-[13.5px] text-[#8A5300]">{quote}</p>}
       <RouteRow route={route} />
@@ -134,7 +136,7 @@ export async function RequestView({ ticketId, userId, isAdmin, isProduction, l1S
           <section className="card p-5"><Facts list={allFacts} /></section>
         </div>
         <div className="min-w-0 flex-[1_1_320px] xl:max-w-[400px]">
-          <TicketComments ticketId={ticketId} events={events} />
+          <TicketComments ticketId={ticketId} events={events} readOnly={readOnly} />
         </div>
       </div>
 

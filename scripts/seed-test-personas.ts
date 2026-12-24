@@ -60,6 +60,7 @@ const PERSONAS: Persona[] = [
   { local: "procurement.head", name: "Test Procurement/Production Head", roles: ["REQUESTER"], positions: ["PROCUREMENT_PRODUCTION_HEAD"] },
   { local: "ceo", name: "Test CEO", roles: ["REQUESTER"], positions: ["CEO"] },
   { local: "ceo.backup", name: "Test CEO (alternate)", roles: ["REQUESTER"], alternateFor: ["CEO"] },
+  { local: "auditor", name: "Test Auditor", roles: ["AUDITOR"] },
   { local: "board.uploader", name: "Test Board resolution uploader", roles: ["REQUESTER"], positions: ["BOARD_RESOLUTION_UPLOADER"] },
 ];
 

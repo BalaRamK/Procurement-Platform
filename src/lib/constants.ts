@@ -17,6 +17,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   CFO: plain ? "CFO" : "Finance Team",
   CDO: plain ? "CDO" : "CDO Approval",
   PRODUCTION: "Procurement Team",
+  AUDITOR: "Auditor (read only)",
 };
 
 /**

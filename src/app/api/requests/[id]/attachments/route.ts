@@ -38,7 +38,7 @@ export async function POST(
   const authorized =
     isStepAssignee ||
     ticket.requesterId === session.user.id ||
-    canViewTicket(roles as UserRole[], session.user.team as TeamName | null, ticket, session.user.id);
+    canViewTicket((roles as UserRole[]).filter((r) => r !== "AUDITOR"), session.user.team as TeamName | null, ticket, session.user.id);
   if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const canAttach = isStepAssignee || canUploadAttachment({

@@ -13,7 +13,7 @@ import { WorkflowStepper } from "@/components/ui/WorkflowStepper";
 import { RequestView } from "@/components/requests/RequestView";
 import { doaEnabled } from "@/lib/doa/enabled";
 import { isRequesterForActiveRole } from "@/lib/tickets";
-import { hasTicketInvolvement, isActiveStepAssignee } from "@/lib/ticket-access";
+import { hasTicketInvolvement, isActiveStepAssignee, isReadOnlyViewer } from "@/lib/ticket-access";
 import type { TeamName, TicketStatus, UserRole } from "@/types/db";
 import { getPrimaryRole, hasRole } from "@/types/db";
 
@@ -33,6 +33,7 @@ function canView(
   currentUserId?: string
 ) {
   if (hasRole(roles, "SUPER_ADMIN")) return true;
+  if (hasRole(roles, "AUDITOR") && ticket.status !== "DRAFT") return true;
   if (currentUserId && ticket.requesterId === currentUserId && hasRole(roles, "REQUESTER")) return true;
   if (hasRole(roles, "VERTICAL_OWNER") && userTeam === ticket.teamName) return true;
   // Production gets read-only visibility as soon as Department Head approval is done, well before the
@@ -275,6 +276,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     redirect("/dashboard?notice=no-access");
   }
 
+  const readOnly = await isReadOnlyViewer(session.user.roles, userTeam, ticket as Parameters<typeof isReadOnlyViewer>[2], ticket.id, session.user.id);
+
   const isRejected = ticket.status === "REJECTED" && !!ticket.rejectionRemarks;
   const costValue =
     ticket.estimatedCost != null
@@ -329,6 +332,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     const earlier = canShowWorkflowActions && !["ASSIGNED_TO_PRODUCTION", "ORDER_PLACED", "DELIVERED_TO_REQUESTER"].includes(ticket.status);
     return (
       <RequestView
+        readOnly={readOnly}
         ticketId={ticket.id}
         userId={session.user.id}
         isAdmin={activeRole === "SUPER_ADMIN"}
@@ -559,7 +563,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       </div>
 
       <div className="mt-8">
-        <TicketComments ticketId={ticket.id} />
+        <TicketComments ticketId={ticket.id} readOnly={readOnly} />
       </div>
     </div>
   );

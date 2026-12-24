@@ -4,6 +4,7 @@ import { withBase } from "@/lib/base-path";
 import { actionText, loadExtras, loadRoute, type Route, type TicketRow } from "@/lib/doa/views";
 import { progress } from "@/lib/doa/progress";
 import type { SplitFlag } from "@/lib/doa/split";
+import { Changes } from "@/components/doa/Changes";
 import { DecisionButtons } from "@/components/doa/DecisionButtons";
 import { RouteStrip } from "@/components/doa/RouteStrip";
 import { Icon, money, shortStep, words } from "@/components/doa/ui";
@@ -33,7 +34,7 @@ function routeLine(route: Route, days: number) {
 }
 
 /** The right-hand pane: enough of a request to decide on it without leaving the inbox. */
-export async function InboxDetail({ ticket: t, userId, position, buyer }: { ticket: TicketRow; userId: string; position: string; buyer: boolean }) {
+export async function InboxDetail({ ticket: t, userId, position, buyer, readOnly }: { ticket: TicketRow; userId: string; position: string; buyer: boolean; readOnly: boolean }) {
   const [route, extras, more] = await Promise.all([
     loadRoute(t, userId),
     loadExtras(t.id),
@@ -68,6 +69,7 @@ export async function InboxDetail({ ticket: t, userId, position, buyer }: { tick
             {t.itemCurrency !== "INR" && more?.original != null && <p className="text-[12.5px] text-[#566074]">{money(more.original, t.itemCurrency)}{more.rate ? ` at 1 ${t.itemCurrency} = ${money(more.rate)}` : ""}</p>}
           </div>
         </div>
+        <Changes status={t.status} activity={extras.activity} />
         <SplitWarning split={more?.split ?? null} />
         {route.remarks && <p className="rounded-md bg-[#FFEDE6] px-3 py-2.5 text-[13.5px] text-[#8F2A0C]"><span className="font-semibold">Sent back with: </span>{route.remarks}</p>}
         {t.description && <p className="max-w-[75ch] whitespace-pre-line text-[#2B2F3A]">{t.description}</p>}
@@ -92,7 +94,7 @@ export async function InboxDetail({ ticket: t, userId, position, buyer }: { tick
           <div className="pt-3"><RouteStrip route={route} /></div>
         </details>
 
-        <TicketComments key={`talk-${t.id}`} ticketId={t.id} events={events} />
+        <TicketComments key={`talk-${t.id}`} ticketId={t.id} events={events} readOnly={readOnly} />
         <Link href={`/requests/${t.id}`} className="q-link self-start text-[13px]">Open full request</Link>
       </div>
 

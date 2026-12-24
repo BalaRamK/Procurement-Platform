@@ -10,7 +10,7 @@ import { z } from "zod";
 import { ensureProductionStatusAccessColumn } from "@/lib/production-status-access";
 
 const ROLES_REQUIRING_TEAM: UserRole[] = ["REQUESTER", "VERTICAL_OWNER", "FUNCTIONAL_HEAD", "L1_APPROVER"];
-const ROLES_WITHOUT_TEAM: UserRole[] = ["FINANCE_APPROVER", "CFO", "CDO", "PRODUCTION", "SUPER_ADMIN"];
+const ROLES_WITHOUT_TEAM: UserRole[] = ["FINANCE_APPROVER", "CFO", "CDO", "PRODUCTION", "SUPER_ADMIN", "AUDITOR"];
 
 function validateRoleTeamCombination(roles: string[], team: string | null | undefined): string | null {
   const needsTeam = roles.some((r) => ROLES_REQUIRING_TEAM.includes(r as UserRole));

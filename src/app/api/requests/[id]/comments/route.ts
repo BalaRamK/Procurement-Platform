@@ -73,7 +73,8 @@ export async function POST(
   const roles = session.user.roles ?? [];
   const userTeam = session.user.team ?? null;
   const authorized = await canAccessTicket(
-    roles as UserRole[],
+    // being an auditor lets you read, not write
+    (roles as UserRole[]).filter((r) => r !== "AUDITOR"),
     userTeam as TeamName | null,
     ticket as { requesterId: string; status: TicketStatus; teamName: TeamName },
     ticketId,

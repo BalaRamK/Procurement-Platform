@@ -25,6 +25,8 @@ const ROLES: UserRole[] = [
   "CFO",
   "CDO",
   "PRODUCTION",
+  // the role exists only where the new version's database changes have been made
+  ...(process.env.NEXT_PUBLIC_DOA_ENABLED === "true" ? (["AUDITOR"] as const) : []),
 ];
 
 const TEAMS: { value: TeamName; label: string }[] = [

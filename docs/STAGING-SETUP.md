@@ -76,7 +76,7 @@ npx tsx scripts/prepare-staging-db.ts --allow bala.k@qnulabs.com --apply \
   && npm run db:migrate-doa-requests \
   && npx tsx scripts/seed-test-personas.ts --apply
 ```
-It ends with `Done: 29 personas, 19 position assignments.` Only the people after `--allow` can sign in with Microsoft; to add testers, list them
+It ends with `Done: 30 personas, 19 position assignments.` Only the people after `--allow` can sign in with Microsoft; to add testers, list them
 separated by commas and run the line again **with every tester in it**, then run the personas line again (it turns the personas back on).
 
 Copy the attachments, so that files on older requests open. The step above pointed the test database at this copy:

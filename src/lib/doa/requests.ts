@@ -5,6 +5,7 @@
  */
 import type { PoolClient } from "pg";
 import { query, queryClient, queryOneClient, withTransaction } from "@/lib/db";
+import { describeChanges, type Snapshot } from "./changes";
 import { buildSnapshot, planRoute, resolveRoute, routeChanged } from "./engine";
 import { loadDoaConfig, loadPositionHolders } from "./store";
 import { splitFlag, SPLIT_WINDOW_DAYS, type SplitCandidate } from "./split";
@@ -162,6 +163,26 @@ async function findSplit(client: PoolClient, ticketId: string, requesterId: stri
   return splitFlag(totalInr, mine?.items ?? [], others, thresholds);
 }
 
+/** The request as it stands, for comparing before and after a send back. */
+async function takeSnapshot(client: PoolClient, ticketId: string): Promise<Snapshot> {
+  const t = await queryOneClient<Omit<Snapshot, "items" | "files">>(
+    client,
+    `SELECT title, description AS reason, department, to_char(need_by_date, 'YYYY-MM-DD') AS need_by, priority::text AS priority,
+       place_of_delivery AS deliver_to, COALESCE(cost_currency::text, 'INR') AS currency,
+       (SELECT label FROM doa_expense_heads h WHERE h.code = t.expense_head) AS expense_head, budget_type AS budget, legal_documents AS legal
+     FROM tickets t WHERE id = $1`,
+    [ticketId]
+  );
+  const items = await queryClient<Snapshot["items"][number]>(
+    client,
+    `SELECT component_name AS name, quantity::float8 AS quantity, cost_per_item::float8 AS price, preferred_supplier AS supplier,
+       item_description AS description, bom_id AS part_number FROM ticket_line_items WHERE ticket_id = $1 ORDER BY sort_order`,
+    [ticketId]
+  );
+  const files = await queryClient<{ name: string }>(client, "SELECT original_name AS name FROM ticket_attachments WHERE ticket_id = $1 ORDER BY created_at", [ticketId]);
+  return { ...t!, items, files: files.map((f) => f.name) };
+}
+
 /**
  * Sends a draft into the DoA flow, or re-sends one that was returned for details. Only the requester can do this.
  * A returned request goes back one step. It starts again from the first step if the route changed or the amount went
@@ -209,7 +230,16 @@ export async function submitRequest(ticketId: string, given: RequestInput | null
        WHERE id = $1`,
       [ticketId, STATUS[result.outcome], input.expenseHead, input.budget, input.legalDocuments, route.totalInr, route.largestItemInr, JSON.stringify({ ...snapshot, budget: input.budget, legalDocuments: input.legalDocuments, split })]
     );
-    await log(client, ticketId, actor, returned ? "resubmitted" : "submitted", restarted ? `${restarted}; started again from the first step.` : null);
+    const notes = restarted ? [`${restarted}; started again from the first step.`] : [];
+    if (returned) {
+      const before = (await queryOneClient<{ snapshot: Snapshot | null }>(client, "SELECT returned_snapshot AS snapshot FROM tickets WHERE id = $1", [ticketId]))?.snapshot;
+      // a request sent back before this was recorded has nothing to compare with
+      if (before) {
+        const changes = describeChanges(before, await takeSnapshot(client, ticketId));
+        notes.push(...(changes.length > 0 ? changes : ["Nothing was changed."]));
+      }
+    }
+    await log(client, ticketId, actor, returned ? "resubmitted" : "submitted", notes.join("\n") || null);
     return { status: STATUS[result.outcome], steps: result.steps, restarted: !!restarted };
   });
 }
@@ -252,6 +282,9 @@ export async function decide(ticketId: string, decision: Decision, actor: Actor,
          FROM users u WHERE tickets.id = $1 AND u.id = $2`,
         [ticketId, actor.id, before.filter((s) => keys.indexOf(s.key) >= 0).map((s) => s.label).join(" and ")]
       );
+    }
+    if (result.outcome === "RETURNED") {
+      await client.query("UPDATE tickets SET returned_snapshot = $2 WHERE id = $1", [ticketId, JSON.stringify(await takeSnapshot(client, ticketId))]);
     }
     await log(client, ticketId, actor, decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "returned", note);
     return { status: STATUS[result.outcome], steps: result.steps };

@@ -33,6 +33,8 @@ export function canViewTicket(
   currentUserId?: string
 ) {
   if (hasRole(roles, "SUPER_ADMIN")) return true;
+  // auditors read everything that has been submitted
+  if (hasRole(roles, "AUDITOR") && ticket.status !== "DRAFT") return true;
   if (currentUserId && ticket.requesterId === currentUserId && hasRole(roles, "REQUESTER")) return true;
   if (hasRole(roles, "VERTICAL_OWNER") && userTeam && ticket.teamName === userTeam) return true;
   // Production gets read-only visibility as soon as Department Head approval is done (so they can plan

@@ -81,6 +81,7 @@ export function visibleSql(v: Viewer) {
     "(t.status::text = 'WITHDRAWN' AND EXISTS (SELECT 1 FROM ticket_approval_steps w WHERE w.ticket_id = t.id AND $1::uuid = ANY(w.assignee_ids)))",
   ];
   if (v.role === "VERTICAL_OWNER") rules.push(teamSql(v));
+  if (v.role === "AUDITOR") rules.push("t.status::text <> 'DRAFT'");
   if (v.role === "PRODUCTION") rules.push("t.status::text = 'WITHDRAWN'");
   if (v.role === "PRODUCTION") rules.push("t.status IN ('PENDING_FINANCE_APPROVAL','PENDING_CFO_APPROVAL','PENDING_CDO_APPROVAL','ASSIGNED_TO_PRODUCTION','ORDER_PLACED','DELIVERED_TO_REQUESTER')");
   return `(${rules.join(" OR ")})`;
