@@ -1,5 +1,5 @@
 import { readFile } from "fs/promises";
-import { removeStoredFile } from "@/lib/attachments";
+import { contentDisposition, removeStoredFile } from "@/lib/attachments";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -53,7 +53,7 @@ export async function GET(
     headers: {
       "Content-Type": attachment.mimeType || "application/octet-stream",
       "Content-Length": String(attachment.sizeBytes),
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${attachment.originalName.replace(/"/g, "")}"`,
+      "Content-Disposition": contentDisposition(attachment.originalName, inline),
       "X-Content-Type-Options": "nosniff",
     },
   });

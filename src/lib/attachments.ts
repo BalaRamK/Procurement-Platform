@@ -69,6 +69,17 @@ export async function saveTicketAttachment(ticketId: string, file: File) {
 }
 
 /**
+ * The Content-Disposition header for a file. A header can only carry plain characters, so a name with others
+ * (full-width brackets in an email subject, say) goes encoded in filename*, with a plain stand-in beside it.
+ */
+export function contentDisposition(originalName: string, inline: boolean) {
+  const name = originalName.replace(/["\\\r\n]/g, "");
+  const plain = name.replace(/[^\x20-\x7e]/g, "_");
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${inline ? "inline" : "attachment"}; filename="${plain}"; filename*=UTF-8''${encoded}`;
+}
+
+/**
  * Removes a stored file only if it is inside this installation's upload folder. A copied database (the test
  * site) still holds the original's full paths, and removing through those would delete the original's files.
  */
