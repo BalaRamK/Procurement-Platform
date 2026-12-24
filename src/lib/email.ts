@@ -150,6 +150,7 @@ const STATUS_LABELS: Record<string, string> = {
   CONFIRMED_BY_REQUESTER: "Confirmed by Requester",
   CLOSED: "Closed",
   REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
 };
 
 const PRIORITY_LABELS: Record<string, string> = {

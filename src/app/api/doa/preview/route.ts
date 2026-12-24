@@ -11,11 +11,18 @@ export async function POST(req: NextRequest) {
   const parsed = routeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
   try {
-    const { route, steps } = await planRequest(toRequestInput(parsed.data), user.id, user.team ?? parsed.data.teamName);
+    const { route, steps, thresholds } = await planRequest(toRequestInput(parsed.data), user.id, user.team ?? parsed.data.teamName);
     const people = await query<{ id: string; name: string | null; email: string }>("SELECT id, name, email FROM users WHERE id = ANY($1::uuid[])", [
       steps.map((s) => s.assigneeIds[0]).filter(Boolean),
     ]);
+    const limit = (key: string | null) => thresholds.find((t) => t.key === key)?.amountInr;
+    const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+    const top = { CFO: "the CFO", CEO: "the CEO", BOARD: "the Board" }[route.rule.finalLevel];
+    const above = limit(route.rule.above);
+    const upTo = limit(route.rule.upTo);
     return NextResponse.json({
+      why: above ? `The ${route.drivenBy === "total" ? "total" : "largest item"} is over ${rupees(above)}, so it goes up to ${top}.`
+        : upTo ? `Up to ${rupees(upTo)}, so it stops at ${top}.` : null,
       totalInr: route.totalInr,
       steps: steps.map((s) => ({
         key: s.key,

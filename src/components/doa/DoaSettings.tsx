@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/base-path";
 import { TEAM_NAMES } from "@/types/db";
+import { PersonPicker } from "./PersonPicker";
+import { dateTime } from "./ui";
 
 type Data = {
   positions: { code: string; label: string }[];
@@ -11,6 +13,7 @@ type Data = {
   thresholds: { key: string; label: string; amountInr: number }[];
   heads: { code: string; label: string; legacyL1Enabled: boolean; legacyCdoEnabled: boolean; procurementHeadReview: boolean }[];
   fx: { currency: string; rateToInr: number }[];
+  history: { id: string; changedAt: string; who: string; subject: string; oldValue: string | null; newValue: string | null }[];
 };
 
 type Added = { position: string; userId: string; alternate: boolean; team: string | null };
@@ -94,6 +97,8 @@ export function DoaSettings() {
 
   if (!data) return <p className="text-sm">{error || "Loading…"}</p>;
   const person = (id: string) => data.users.find((u) => u.id === id)?.name ?? data.users.find((u) => u.id === id)?.email ?? id;
+  // the address tells two people with the same name apart
+  const people = data.users.map((u) => ({ id: u.id, name: u.name ? `${u.name} (${u.email})` : u.email }));
   const suffix = (alternate: boolean, t: string | null) => `${alternate ? " (alternate)" : ""}${t ? ` [${t.replace(/_/g, " ")}]` : ""}`;
 
   return (
@@ -131,17 +136,12 @@ export function DoaSettings() {
                 </span>
               ))}
               {(["Add holder", "Add alternate"] as const).map((text) => (
-                <select key={text} aria-label={`${text} for ${p.label}`} className="input-base !w-auto" value=""
-                  onChange={(e) => {
-                    const userId = e.target.value;
-                    if (!userId) return;
+                <PersonPicker key={text} label={`${text} for ${p.label}`} placeholder={`${text}…`} className="input-base !w-52" people={people}
+                  onPick={(userId) => {
                     // adding someone who is already there for this team does nothing
                     edit(setAdded, (list: Added[]) => list.some((x) => x.position === p.code && x.userId === userId && x.team === (team || null)) ? list
                       : list.concat({ position: p.code, userId, alternate: text === "Add alternate", team: team || null }));
-                  }}>
-                  <option value="">{text}…</option>
-                  {data.users.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email}</option>)}
-                </select>
+                  }} />
               ))}
             </div>
           ))}
@@ -186,6 +186,21 @@ export function DoaSettings() {
           ))}
         </div>
         <p className="mt-2 text-slate-500">A currency without a rate cannot be chosen on the request form.</p>
+      </section>
+
+      <section className="card p-4">
+        <h2 className="mb-3 text-base font-semibold">Change history</h2>
+        {data.history.length === 0 ? <p className="text-slate-500">Nothing has been changed yet.</p> : (
+          <ul className="max-h-80 overflow-y-auto">
+            {data.history.map((h) => (
+              <li key={h.id} className="border-b border-slate-200 py-2 last:border-b-0 dark:border-slate-700">
+                <p className="font-medium">{h.subject}</p>
+                <p>{h.oldValue === null ? `Added ${h.newValue}` : h.newValue === null ? `Removed ${h.oldValue}` : `${h.oldValue} changed to ${h.newValue}`}</p>
+                <p className="text-slate-500">{h.who} · {dateTime(h.changedAt)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 p-4">

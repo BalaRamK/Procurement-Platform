@@ -15,7 +15,7 @@ function Node({ node }: { node: RouteNode }) {
       </span>
       <span className="min-w-0">
         <span className={`block whitespace-nowrap text-[13px] font-medium leading-tight ${now ? "text-[#B8360F]" : node.state === "next" || node.state === "skipped" ? "text-[#566074]" : "text-[#050404]"}`}>{shortStep(node.label)}<span className="sr-only">, {SPOKEN[node.state]}</span></span>
-        {node.note && <span className="block max-w-[180px] truncate text-[11.5px] leading-snug text-[#566074]" title={node.note}>{node.note}</span>}
+        {node.note && <span className="block max-w-[180px] truncate text-[12px] leading-snug text-[#566074]" title={node.note}>{node.note}</span>}
       </span>
     </div>
   );
@@ -31,6 +31,40 @@ export function RouteStrip({ route }: { route: Route }) {
           <div className="flex w-full flex-col gap-1.5">{stage.map((n) => <Node key={n.key} node={n} />)}</div>
         </li>
       ))}
+    </ol>
+  );
+}
+
+function Dot({ state }: { state: RouteNode["state"] }) {
+  const look = state === "done" ? "bg-[#050404] text-white" : state === "current" ? "border-[8px] border-[#F76641]" : state === "stopped" ? "bg-[#B42318] text-white"
+    : state === "next" ? "border-2 border-[#7A8292]" : "border-2 border-[#C3C8D2]";
+  return (
+    <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${look}`}>
+      {state === "done" && <Icon name="check" size={13} />}
+      {state === "stopped" && <Icon name="close" size={12} />}
+    </span>
+  );
+}
+
+/** The whole route in one even row (a list on a phone). People who approve together share a column. */
+export function RouteRow({ route }: { route: Route }) {
+  return (
+    <ol aria-label="Approval route" className="card flex flex-col gap-3 p-4 sm:grid sm:auto-cols-[minmax(96px,1fr)] sm:grid-flow-col sm:gap-1 sm:overflow-x-auto sm:px-2 sm:text-center">
+      {route.stages.map((stage) => {
+        const state = (["stopped", "current", "done", "next"] as const).find((x) => stage.some((n) => n.state === x)) ?? "skipped";
+        const notes = Array.from(new Set(stage.map((n) => n.note).filter(Boolean)));
+        return (
+          <li key={stage[0].key} aria-current={state === "current" ? "step" : undefined} className="flex items-start gap-3 sm:flex-col sm:items-center sm:gap-1.5">
+            <Dot state={state} />
+            <span className="min-w-0 sm:w-full sm:px-1">
+              <span className={`block text-[13px] leading-tight ${state === "next" || state === "skipped" ? "text-[#566074]" : "font-semibold"}`}>
+                {stage.map((n) => shortStep(n.label)).join(" + ")}<span className="sr-only">, {SPOKEN[state]}</span>
+              </span>
+              {notes.map((note) => <span key={note} className={`mt-0.5 block text-[12px] leading-snug ${state === "current" ? "font-semibold text-[#B8360F]" : "text-[#566074]"}`}>{note}</span>)}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

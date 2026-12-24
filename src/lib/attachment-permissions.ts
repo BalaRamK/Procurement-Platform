@@ -1,3 +1,4 @@
+import { doaEnabled } from "@/lib/doa/enabled";
 import { isRequesterForActiveRole } from "@/lib/tickets";
 import type { TicketStatus, UserRole } from "@/types/db";
 import { hasRole } from "@/types/db";
@@ -26,6 +27,11 @@ export function canUploadAttachment({
   currentUserId?: string | null;
   sessionEmail?: string | null;
 }) {
+  // in the new version the screens go by who you are, whichever profile you are working in
+  if (doaEnabled()) {
+    if (!!currentUserId && ticket.requesterId === currentUserId) return true;
+    if (hasRole(roles, "SUPER_ADMIN") && PRODUCTION_UPLOAD_STATUSES.has(ticket.status)) return true;
+  }
   if (
     isRequesterForActiveRole(
       activeRole,

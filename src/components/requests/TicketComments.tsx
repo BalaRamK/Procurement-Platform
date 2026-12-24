@@ -43,6 +43,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState("");
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
@@ -146,6 +147,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
     e.preventDefault();
     if (!body.trim()) return;
     setSubmitting(true);
+    setFailed("");
     try {
       const bodyToSend = buildBodyWithMentionIds();
       const res = await apiFetch("/api/requests/" + ticketId + "/comments", {
@@ -160,6 +162,9 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
       setMentions([]);
       setMentionOpen(false);
       router.refresh();
+    } catch {
+      // what was typed stays in the box
+      setFailed("Your comment was not posted. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -180,7 +185,8 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
     ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     return (
       <section className="card p-5">
-        <h2 className="mb-3">Activity and comments</h2>
+        <h2 className="mb-1">History and questions</h2>
+        <p className="mb-3 text-[13px] text-[#566074]">Ask or comment. Whoever it is waiting on, or the requester, is told.</p>
         <form onSubmit={handleSubmit} className="flex items-start gap-2">
           <div className="relative min-w-0 flex-1">
             <textarea ref={textareaRef} rows={1} value={body} onChange={handleBodyChange} onKeyDown={handleKeyDown} aria-label="Comment" placeholder="Comment, @ to mention" className="input-base block h-10 resize-y" />
@@ -188,6 +194,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
           </div>
           <button type="submit" disabled={submitting || !body.trim()} className="btn-secondary">{submitting ? "Posting…" : "Post"}</button>
         </form>
+        {failed && <p role="alert" className="mt-2 text-[13px] text-[#B42318]">{failed}</p>}
         <ul className="mt-4 space-y-3.5">
           {loading && <li className="text-[13.5px] text-[#566074]">Loading comments…</li>}
           {!loading && feed.length === 0 && <li className="text-[13.5px] text-[#566074]">Nothing yet.</li>}
@@ -229,6 +236,7 @@ export function TicketComments({ ticketId, events }: { ticketId: string; events?
           ))
         )}
       </div>
+      {failed && <p role="alert" className="px-6 pt-3 text-sm text-red-600">{failed}</p>}
       <form onSubmit={handleSubmit} className="card-header border-t border-white/25 px-6 py-4 dark:border-white/10">
         <div className="relative">
           <textarea

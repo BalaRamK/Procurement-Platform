@@ -14,6 +14,9 @@ export async function register() {
       const { sendDueAwayNotices } = await import("@/lib/doa/notify");
       setTimeout(sendDueAwayNotices, 20_000);
       setInterval(sendDueAwayNotices, HOUR_MS);
+      const { sendDueWaitingReminders } = await import("@/lib/doa/reminders");
+      setTimeout(sendDueWaitingReminders, 60_000);
+      setInterval(sendDueWaitingReminders, HOUR_MS);
     }
 
     // the test site must not touch the live Zoho account

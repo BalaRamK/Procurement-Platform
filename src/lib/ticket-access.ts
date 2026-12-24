@@ -23,8 +23,8 @@ export async function hasTicketInvolvement(ticketId: string, userId: string | nu
   if (!doaEnabled()) return false;
   // Approvers on the DoA route: anyone whose step is waiting now, or who has already acted on one.
   const step = await queryOne<{ involved: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM ticket_approval_steps
-       WHERE ticket_id = $1 AND ((state = 'ACTIVE' AND $2::uuid = ANY(assignee_ids)) OR acted_by = $2::uuid)) AS involved`,
+    `SELECT EXISTS (SELECT 1 FROM ticket_approval_steps s JOIN tickets t ON t.id = s.ticket_id
+       WHERE s.ticket_id = $1 AND (((s.state = 'ACTIVE' OR t.status::text = 'WITHDRAWN') AND $2::uuid = ANY(s.assignee_ids)) OR s.acted_by = $2::uuid)) AS involved`,
     [ticketId, userId]
   );
   return !!step?.involved;
@@ -49,5 +49,7 @@ export async function canAccessTicket(
 ) {
   if (currentUserId && ticket.requesterId === currentUserId) return true;
   if (canViewTicket(roles, userTeam, ticket, currentUserId ?? undefined)) return true;
+  // Procurement is told when a request it was working on is withdrawn
+  if (doaEnabled() && ticket.status === "WITHDRAWN" && roles?.includes("PRODUCTION")) return true;
   return hasTicketInvolvement(ticketId, currentUserId);
 }

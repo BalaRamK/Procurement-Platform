@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 /**
- * Keyboard shortcuts for the inbox: J and K move, A goes to the Approve button, C and R go to the note that sending back or
+ * Keyboard shortcuts for the inbox: J and K move, A goes to the Approve button, C and R open the box that sending back or
  * rejecting needs. No single key approves or rejects by itself, because a stray key press must not spend money.
  */
 export function InboxKeys({ prev, next }: { prev: string | null; next: string | null }) {
@@ -18,10 +18,10 @@ export function InboxKeys({ prev, next }: { prev: string | null; next: string | 
       else if (key === "k" && prev) router.push(prev, { scroll: false });
       else if (key === "a") document.querySelector<HTMLElement>("[data-approve]")?.focus();
       else if (key === "c" || key === "r") {
-        const note = document.getElementById("decision-note");
-        if (note) {
+        const button = document.querySelector<HTMLElement>(key === "c" ? "[data-sendback]" : "[data-reject]");
+        if (button) {
           e.preventDefault();
-          note.focus();
+          button.click();
         }
       }
     };

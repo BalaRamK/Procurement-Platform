@@ -4,15 +4,18 @@ import type { UserRole } from "@/types/db";
  * User-facing role names per functional requirements:
  * Requester, Department Head, L1 Approver, Finance Team, CDO, Procurement Team, Admin.
  */
+// the new version calls each role what it is; the older screens keep the names people there know
+const plain = process.env.NEXT_PUBLIC_DOA_ENABLED === "true";
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "Admin",
   REQUESTER: "Requester",
   VERTICAL_OWNER: "Vertical Owner",
   FUNCTIONAL_HEAD: "Department Head",
   L1_APPROVER: "L1 Approver",
-  FINANCE_APPROVER: "Finance Approval",
-  CFO: "Finance Team",
-  CDO: "CDO Approval",
+  FINANCE_APPROVER: plain ? "Finance approver" : "Finance Approval",
+  CFO: plain ? "CFO" : "Finance Team",
+  CDO: plain ? "CDO" : "CDO Approval",
   PRODUCTION: "Procurement Team",
 };
 
@@ -34,6 +37,7 @@ export const STATUS_LABELS: Record<string, string> = {
   CONFIRMED_BY_REQUESTER: "Confirmed by Requester",
   CLOSED: "Closed",
   REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
   PENDING_DOA_APPROVAL: "Pending Approval",
   RETURNED_FOR_DETAILS: "Returned for Details",
 };

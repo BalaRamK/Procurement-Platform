@@ -64,7 +64,8 @@ export async function ReportsView() {
   );
 
   const total = tickets.length;
-  const closedOrRejected = (byStatus.CLOSED ?? 0) + (byStatus.REJECTED ?? 0);
+  const withdrawn = tickets.filter((t: Record<string, unknown>) => t.status === "WITHDRAWN").length;
+  const closedOrRejected = (byStatus.CLOSED ?? 0) + (byStatus.REJECTED ?? 0) + withdrawn;
   const inProgress = total - (byStatus.DRAFT ?? 0) - closedOrRejected;
 
   if (doaEnabled()) {

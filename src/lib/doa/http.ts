@@ -23,7 +23,7 @@ export function doaFailure(e: unknown) {
   const err = e as { message?: string; doaErrorCode?: string; flowErrorCode?: string; requestFlowErrorCode?: string };
   const code = err.requestFlowErrorCode;
   if (code === "NOT_FOUND") return fail(err.message!, 404);
-  if (code === "NOT_REQUESTER" || code === "OWN_REQUEST" || err.flowErrorCode === "NOT_YOUR_STEP") return fail(err.message!, 403);
+  if (code === "NOT_REQUESTER" || code === "OWN_REQUEST" || code === "NOT_ALLOWED" || err.flowErrorCode === "NOT_YOUR_STEP") return fail(err.message!, 403);
   if (code === "WRONG_STATE") return fail(err.message!, 409);
   if (code || err.flowErrorCode || doaErrorCode(e)) return fail(err.message!, 400);
   console.error("[DoA]", e);

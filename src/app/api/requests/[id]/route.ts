@@ -9,6 +9,7 @@ import { isApprovalRoutingError, resolveFirstApprovalStage } from "@/lib/approva
 import { logNotification } from "@/lib/notifications";
 import { COST_CURRENCIES, PRIORITIES, TEAM_NAMES, type TicketStatus, type TeamName, type UserRole } from "@/types/db";
 import { isRequesterForActiveRole } from "@/lib/tickets";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { canAccessTicket } from "@/lib/ticket-access";
 import { getPrimaryRole, hasRole } from "@/types/db";
 
@@ -132,12 +133,17 @@ export async function DELETE(
     [id]
   );
   if (!ticket) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (doaEnabled() && ticket.status !== "DRAFT") {
+    return NextResponse.json({ error: "A submitted request cannot be deleted. Withdraw it instead." }, { status: 400 });
+  }
 
   const activeRole = session.user.activeRole ?? getPrimaryRole(session.user.roles);
   const isSuperAdmin = hasRole(session.user.roles, "SUPER_ADMIN");
   const requesterEmail = ticket.requesterEmail?.trim().toLowerCase() ?? "";
   const sessionEmail = session.user.email.trim().toLowerCase();
-  const isRequester = isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
+  // the new screens go by who raised it, whichever profile they are working in
+  const isRequester = (doaEnabled() && ticket.requesterId === session.user.id) ||
+    isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
   if (!isSuperAdmin && ticket.status !== "DRAFT") {
     return NextResponse.json({ error: "Only draft tickets can be deleted" }, { status: 400 });
   }
@@ -215,6 +221,7 @@ const roleAndTeamForStatus: Record<TicketStatus, { role: string; teamRequired: b
   REJECTED: null,
   PENDING_DOA_APPROVAL: null,
   RETURNED_FOR_DETAILS: null,
+  WITHDRAWN: null,
 };
 
 async function handlePatch(
@@ -256,7 +263,9 @@ async function handlePatch(
   const ticket = ticketRow;
   const requesterEmail = ticket.requesterEmail?.trim().toLowerCase() ?? "";
   const sessionEmail = session.user.email.trim().toLowerCase();
-  const isRequester = isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
+  // the new screens go by who raised it, whichever profile they are working in
+  const isRequester = (doaEnabled() && ticket.requesterId === session.user.id) ||
+    isRequesterForActiveRole(activeRole, ticket.requesterId, session.user.id, requesterEmail, sessionEmail);
   const isProduction = activeRole === "PRODUCTION" || session.user.roles?.includes("PRODUCTION");
 
   const actingUser = session.user;
@@ -548,6 +557,8 @@ async function handlePatch(
   }
 
   if (body.action === "order_placed") {
+    // the new version asks for supplier, order number and amount, and re-checks the approval
+    if (doaEnabled()) return NextResponse.json({ error: "Record the order on the request page." }, { status: 400 });
     if (ticket.status !== "ASSIGNED_TO_PRODUCTION" || !isProduction) {
       return NextResponse.json({ error: "Only Procurement Team can mark an order as placed" }, { status: 403 });
     }

@@ -7,6 +7,8 @@ import { query } from "@/lib/db";
 import type { Ticket, User } from "@/types/db";
 import { getPrimaryRole } from "@/types/db";
 import { doaEnabled } from "@/lib/doa/enabled";
+import { Suspense } from "react";
+import { Loading } from "@/components/doa/Loading";
 import { RequestsView, type RequestsParams } from "@/components/requests/RequestsView";
 
 const TICKET_JOIN_REQ = `SELECT t.id, t.request_id AS "requestId", t.title, t.description, t.requester_name AS "requesterName",
@@ -64,7 +66,12 @@ export default async function DashboardPage({
   if (!session?.user?.id) return null;
   if (doaEnabled()) {
     const viewer = { id: session.user.id, role: session.user.activeRole ?? getPrimaryRole(session.user.roles), team: session.user.team ?? null };
-    return <RequestsView viewer={viewer} params={(await searchParams) as RequestsParams} />;
+    const params = (await searchParams) as RequestsParams;
+    return (
+      <Suspense key={JSON.stringify(params ?? {})} fallback={<Loading />}>
+        <RequestsView viewer={viewer} params={params} />
+      </Suspense>
+    );
   }
 
   const resolved = searchParams && typeof (searchParams as Promise<unknown>).then === "function"

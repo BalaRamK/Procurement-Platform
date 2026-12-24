@@ -1,3 +1,5 @@
+import { doaEnabled } from "@/lib/doa/enabled";
+import { notifyComment } from "@/lib/doa/notify";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -134,6 +136,12 @@ export async function POST(
         emailTrigger: "comment_mention",
       });
     }
+  }
+
+  if (doaEnabled()) {
+    const told = uniqueIds.length > 0 ? await query<{ email: string }>("SELECT email FROM users WHERE id = ANY($1)", [uniqueIds]) : [];
+    const plain = trimmedBody.replace(/@\[([^\]]*)\]\([a-f0-9-]{36}\)/gi, "@$1");
+    await notifyComment(ticketId, session.user.id, plain, told.map((u) => u.email));
   }
 
   return NextResponse.json(out);

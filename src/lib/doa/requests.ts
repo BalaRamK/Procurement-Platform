@@ -9,13 +9,13 @@ import { buildSnapshot, planRoute, resolveRoute, routeChanged } from "./engine";
 import { loadDoaConfig, loadPositionHolders } from "./store";
 import { splitFlag, SPLIT_WINDOW_DAYS, type SplitCandidate } from "./split";
 import type { RequestInput, RouteStep } from "./types";
-import { approve, reject, resume, sendBack, startFlow, type FlowOutcome, type FlowStep } from "./workflow";
+import { activate, approve, reject, resume, sendBack, startFlow, type FlowOutcome, type FlowStep } from "./workflow";
 
-export type RequestFlowErrorCode = "NOT_FOUND" | "WRONG_STATE" | "NOT_REQUESTER" | "MISSING_HOLDERS" | "RESOLUTION_REQUIRED" | "LEGAL_FILE_REQUIRED" | "OWN_REQUEST" | "BAD_ASSIGNEE";
+export type RequestFlowErrorCode = "NOT_FOUND" | "WRONG_STATE" | "NOT_REQUESTER" | "MISSING_HOLDERS" | "RESOLUTION_REQUIRED" | "LEGAL_FILE_REQUIRED" | "OWN_REQUEST" | "BAD_ASSIGNEE" | "BAD_INPUT" | "NOT_ALLOWED" | "BUDGET_UNCONFIRMED";
 export type Actor = { id: string; email: string };
 export type Decision = "approve" | "reject" | "redo";
 
-function requestError(code: RequestFlowErrorCode, message: string) {
+export function requestError(code: RequestFlowErrorCode, message: string) {
   return Object.assign(new Error(message), { requestFlowErrorCode: code });
 }
 
@@ -27,8 +27,9 @@ const STATUS: Record<FlowOutcome, string> = {
 };
 
 type Ticket = { id: string; teamName: string; status: string; flowVersion: number; requesterId: string; returnedStepKey: string | null };
+export type Budget = "BUDGETED" | "UNBUDGETED";
 
-async function lockTicket(client: PoolClient, ticketId: string) {
+export async function lockTicket(client: PoolClient, ticketId: string) {
   const ticket = await queryOneClient<Ticket>(
     client,
     "SELECT id, team_name, status, flow_version, requester_id, returned_step_key FROM tickets WHERE id = $1 FOR UPDATE",
@@ -58,7 +59,7 @@ export async function loadSteps(client: PoolClient, ticketId: string): Promise<F
 }
 
 /** Writes the steps back. Who acted and why is stamped only on the steps named in `acted`; reopened steps are cleared. */
-async function saveSteps(client: PoolClient, ticketId: string, steps: FlowStep[], acted?: { keys: string[]; by: string; remarks: string | null }) {
+export async function saveSteps(client: PoolClient, ticketId: string, steps: FlowStep[], acted?: { keys: string[]; by: string; remarks: string | null }) {
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
     const stamp = acted && acted.keys.indexOf(s.key) >= 0 ? acted : null;
@@ -77,7 +78,7 @@ async function saveSteps(client: PoolClient, ticketId: string, steps: FlowStep[]
   }
 }
 
-async function log(client: PoolClient, ticketId: string, actor: Actor, action: string, remarks: string | null) {
+export async function log(client: PoolClient, ticketId: string, actor: Actor, action: string, remarks: string | null) {
   await client.query("INSERT INTO approval_logs (ticket_id, user_email, user_id, action, remarks) VALUES ($1,$2,$3,$4,$5)", [
     ticketId, actor.email, actor.id, action, remarks,
   ]);
@@ -101,7 +102,7 @@ async function profileIds(userId: string) {
 }
 
 /** The routing input rebuilt from what is stored, so the route always matches the request as saved. */
-async function storedInput(client: PoolClient, ticketId: string): Promise<RequestInput> {
+export async function storedInput(client: PoolClient, ticketId: string): Promise<RequestInput> {
   const t = await queryOneClient<{ expenseHead: string | null; budgetType: RequestInput["budget"] | null; legalDocuments: boolean; currency: string | null }>(
     client,
     "SELECT expense_head, budget_type, legal_documents, cost_currency AS currency FROM tickets WHERE id = $1",
@@ -154,7 +155,7 @@ async function findSplit(client: PoolClient, ticketId: string, requesterId: stri
   const others = await queryClient<SplitCandidate>(
     client,
     `SELECT t.id, t.request_id, t.amount_inr::float8 AS amount_inr, ${keys} AS items FROM tickets t
-     WHERE (t.requester_id = $1 OR (t.department, t.expense_head) = (SELECT department, $4::text FROM tickets WHERE id = $2)) AND t.id <> $2 AND t.flow_version = 2 AND t.status <> 'REJECTED' AND t.amount_inr IS NOT NULL
+     WHERE (t.requester_id = $1 OR (t.department, t.expense_head) = (SELECT department, $4::text FROM tickets WHERE id = $2)) AND t.id <> $2 AND t.flow_version = 2 AND t.status::text NOT IN ('REJECTED','WITHDRAWN') AND t.amount_inr IS NOT NULL
        AND t.created_at > now() - make_interval(days => $3)`,
     [requesterId, ticketId, SPLIT_WINDOW_DAYS, expenseHead]
   );
@@ -212,7 +213,7 @@ export async function submitRequest(ticketId: string, given: RequestInput | null
 }
 
 /** An approver's decision on the step that is waiting for them. */
-export async function decide(ticketId: string, decision: Decision, actor: Actor, remarks = "") {
+export async function decide(ticketId: string, decision: Decision, actor: Actor, remarks = "", budget?: Budget) {
   return withTransaction(async (client) => {
     const ticket = await lockTicket(client, ticketId);
     if (ticket.flowVersion !== 2 || ticket.status !== "PENDING_DOA_APPROVAL") {
@@ -226,13 +227,17 @@ export async function decide(ticketId: string, decision: Decision, actor: Actor,
            COALESCE((SELECT max(acted_at) FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'APPROVED'), 'epoch') LIMIT 1`, [ticketId, actor.id]);
       if (!file) throw requestError("RESOLUTION_REQUIRED", "Attach the Board resolution to the request before confirming it.");
     }
-    const result: { steps: FlowStep[]; outcome: FlowOutcome; returnedKey?: string } =
+    let result: { steps: FlowStep[]; outcome: FlowOutcome; returnedKey?: string } =
       decision === "approve" ? approve(before, actor.id) : decision === "reject" ? reject(before, actor.id, remarks) : sendBack(before, actor.id, remarks);
 
     // the steps this decision actually changed
     const keys = result.steps.filter((s) => ["APPROVED", "REJECTED", "RETURNED"].indexOf(s.state) >= 0 && before.some((b) => b.key === s.key && b.state === "ACTIVE")).map((s) => s.key);
     const note = remarks.trim() || null;
+    // Finance says whether the money is really budgeted, rather than taking the requester's word for it
+    const finance = decision === "approve" && before.some((s) => s.role === "FC" && keys.indexOf(s.key) >= 0);
+    if (finance && !budget) throw requestError("BUDGET_UNCONFIRMED", "Confirm whether this is budgeted before approving.");
     await saveSteps(client, ticketId, result.steps, { keys, by: actor.id, remarks: note });
+    if (finance) result = (await applyBudget(client, ticket, actor, budget!)) ?? result;
     await client.query(
       `UPDATE tickets SET status = $2, returned_step_key = $3, rejection_remarks = $4, updated_at = now(),
          urgent_reminder_due_at = CASE WHEN priority = 'URGENT' AND $5::boolean THEN now() + interval '48 hours' ELSE NULL END
@@ -249,6 +254,50 @@ export async function decide(ticketId: string, decision: Decision, actor: Actor,
     await log(client, ticketId, actor, decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "returned", note);
     return { status: STATUS[result.outcome], steps: result.steps };
   });
+}
+
+/**
+ * When Finance's answer differs from the requester's, the route is worked out again for the corrected budget status.
+ * An approval, and an administrator's choice of person, belong to the position: the same position keeps them wherever it
+ * now sits, and every position the new route adds is still asked. Returns null when nothing changed.
+ */
+async function applyBudget(client: PoolClient, ticket: Ticket, actor: Actor, budget: Budget) {
+  const input = await storedInput(client, ticket.id);
+  if (input.budget === budget) return null;
+  await client.query("UPDATE tickets SET budget_type = $2 WHERE id = $1", [ticket.id, budget]);
+  const plan = await planRequest({ ...input, budget }, ticket.requesterId, ticket.teamName);
+  const old = await queryClient<{ positionCode: string; state: string; assigneeIds: string[]; actedBy: string | null; actedAt: Date | null; remarks: string | null; reassignedBy: string | null }>(
+    client,
+    "SELECT position_code, state, assignee_ids::text[] AS assignee_ids, acted_by, acted_at, remarks, reassigned_by FROM ticket_approval_steps WHERE ticket_id = $1",
+    [ticket.id]
+  );
+  const was = (position: string) => old.find((o) => o.positionCode === position);
+  const merged = activate(
+    plan.steps.map((s): FlowStep => {
+      const had = was(s.position);
+      if (had?.state === "APPROVED") return { ...s, state: "APPROVED", actedBy: had.actedBy, assigneeIds: had.assigneeIds };
+      return { ...s, state: s.status === "SKIPPED_REQUESTER" ? "SKIPPED" : "WAITING", actedBy: null, assigneeIds: had?.reassignedBy ? had.assigneeIds : s.assigneeIds };
+    })
+  );
+  // the rows are written afresh: a place in the route can now belong to a different position
+  await client.query("DELETE FROM ticket_approval_steps WHERE ticket_id = $1", [ticket.id]);
+  await saveSteps(client, ticket.id, merged.steps);
+  for (const s of merged.steps) {
+    const had = was(s.position);
+    if (!had) continue;
+    const done = s.state === "APPROVED";
+    await client.query(
+      "UPDATE ticket_approval_steps SET acted_by = $3, acted_at = $4, remarks = $5, reassigned_by = $6 WHERE ticket_id = $1 AND step_key = $2",
+      [ticket.id, s.key, done ? had.actedBy : null, done ? had.actedAt : null, done ? had.remarks : null, had.reassignedBy]
+    );
+  }
+  await client.query(
+    "UPDATE tickets SET doa_snapshot = doa_snapshot || $2::jsonb WHERE id = $1",
+    [ticket.id, JSON.stringify({ ...plan.snapshot, budget, legalDocuments: input.legalDocuments })]
+  );
+  const word = (b: Budget) => (b === "BUDGETED" ? "Budgeted" : "Unbudgeted");
+  await log(client, ticket.id, actor, "budget_changed", `Finance changed the budget status from ${word(input.budget)} to ${word(budget)}.`);
+  return merged;
 }
 
 /**

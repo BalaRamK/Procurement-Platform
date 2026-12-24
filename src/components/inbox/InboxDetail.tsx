@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { queryOne } from "@/lib/db";
 import { withBase } from "@/lib/base-path";
-import { actionText, loadExtras, loadRoute, type TicketRow } from "@/lib/doa/views";
+import { actionText, loadExtras, loadRoute, type Route, type TicketRow } from "@/lib/doa/views";
+import { progress } from "@/lib/doa/progress";
 import type { SplitFlag } from "@/lib/doa/split";
 import { DecisionButtons } from "@/components/doa/DecisionButtons";
 import { RouteStrip } from "@/components/doa/RouteStrip";
-import { Avatar, Icon, dateTime, money, words } from "@/components/doa/ui";
+import { Icon, money, shortStep, words } from "@/components/doa/ui";
+import { ItemsTable } from "@/components/requests/ItemsTable";
+import { TicketComments } from "@/components/requests/TicketComments";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
 export function SplitWarning({ split }: { split: SplitFlag | null }) {
@@ -17,85 +20,89 @@ export function SplitWarning({ split }: { split: SplitFlag | null }) {
   );
 }
 
+/** "Step 3 of 4: with you, together with Procurement Head. Then CFO." */
+function routeLine(route: Route, days: number) {
+  const at = progress(route);
+  if (!at) return null;
+  const current = route.stages.flat().filter((n) => n.state === "current");
+  const partners = current.filter((n) => !n.mine).map((n) => shortStep(n.label)).join(" and ");
+  const who = current.some((n) => n.mine)
+    ? `with you${partners ? `, together with ${partners}` : ""}`
+    : `with ${at.current}${days > 0 ? ` for ${days} day${days > 1 ? "s" : ""}` : ""}`;
+  return `Step ${at.step} of ${at.of}: ${who}. ${at.then}`;
+}
+
 /** The right-hand pane: enough of a request to decide on it without leaving the inbox. */
-export async function InboxDetail({ ticket: t, userId, position }: { ticket: TicketRow; userId: string; position: string }) {
+export async function InboxDetail({ ticket: t, userId, position, buyer }: { ticket: TicketRow; userId: string; position: string; buyer: boolean }) {
   const [route, extras, more] = await Promise.all([
     loadRoute(t, userId),
     loadExtras(t.id),
-    queryOne<{ head: string | null; budget: string | null; split: SplitFlag | null }>(
-      "SELECT (SELECT label FROM doa_expense_heads h WHERE h.code = t.expense_head) AS head, budget_type AS budget, doa_snapshot->'split' AS split FROM tickets t WHERE id = $1", [t.id]),
+    queryOne<{ head: string | null; budget: string | null; split: SplitFlag | null; original: number | null; rate: number | null }>(
+      `SELECT (SELECT label FROM doa_expense_heads h WHERE h.code = t.expense_head) AS head, budget_type AS budget, doa_snapshot->'split' AS split,
+         estimated_cost::float8 AS original, (doa_snapshot->'fxToInr'->>(cost_currency::text))::float8 AS rate FROM tickets t WHERE id = $1`, [t.id]),
   ]);
-  const canEdit = t.requesterId === userId && t.flow === 2 && (t.status === "DRAFT" || t.status === "RETURNED_FOR_DETAILS");
-  const facts: [string, string][] = [
-    ["Requester", t.requesterName],
-    ["Need by", t.needBy ?? "Not set"],
-    // requests on the earlier route never had these
-    ...(t.flow === 2 ? [["Expense head", more?.head ?? "Not set"], ["Budget", more?.budget ? words(more.budget) : "Not set"]] as [string, string][] : []),
-  ];
+  const own = t.requesterId === userId;
+  const canEdit = own && t.flow === 2 && (t.status === "DRAFT" || t.status === "RETURNED_FOR_DETAILS");
+  const line = routeLine(route, t.days);
+  const events = extras.activity.map((a) => ({ id: a.id, who: a.who, text: actionText(a.action), remarks: a.remarks, at: new Date(a.at).toISOString() }));
+  const next = canEdit ? { href: `/requests/${t.id}/edit`, label: t.status === "DRAFT" ? "Finish and submit" : "Correct and resubmit" }
+    : own && t.status === "DELIVERED_TO_REQUESTER" ? { href: `/requests/${t.id}`, label: "Confirm receipt" }
+    : t.status === "ASSIGNED_TO_PRODUCTION" && buyer ? { href: `/requests/${t.id}#order`, label: "Record the order" }
+    : null;
+
   return (
     <>
-      <div className="flex flex-1 flex-col gap-5 px-4 py-5 sm:px-8 sm:py-6">
+      <div className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-8 sm:py-6">
         <Link href="/inbox" className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#566074] lg:hidden"><Icon name="back" size={14} />Inbox{position && <span className="ml-auto font-normal">{position}</span>}</Link>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-col gap-x-6 gap-y-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1">
             <p className="font-mono text-xs text-[#566074]">{[t.requestId ?? "Draft", words(t.team), t.project].filter(Boolean).join(" · ")}</p>
             <h1 className="!text-[22px] sm:!text-[26px]">{t.title}</h1>
-            <StatusBadge status={t.status} />
+            <p className="text-[13.5px] text-[#566074]">{t.requesterName} · {t.needBy ? `need by ${t.needBy}` : "no date needed by"} · {words(t.priority)} priority</p>
+            {!t.status.startsWith("PENDING_") && <StatusBadge status={t.status} />}
           </div>
-          <div className="sm:text-right">
-            <p className="q-figure text-[28px]">{money(t.amount, t.currency)}</p>
-            <p className="text-[12.5px] text-[#566074]">{t.items} item{t.items > 1 ? "s" : ""} · priority {words(t.priority)}</p>
+          {/* on a phone the amount comes first: it is what the decision turns on */}
+          <div className="order-first sm:order-none sm:text-right">
+            <p className="q-figure text-[30px]">{money(t.amount, t.currency)}</p>
+            <p className="text-[12.5px] text-[#566074]">{t.flow === 2 && more?.budget ? `${words(more.budget)} · ${more.head ?? ""}` : `${t.items} item${t.items > 1 ? "s" : ""}`}</p>
+            {t.itemCurrency !== "INR" && more?.original != null && <p className="text-[12.5px] text-[#566074]">{money(more.original, t.itemCurrency)}{more.rate ? ` at 1 ${t.itemCurrency} = ${money(more.rate)}` : ""}</p>}
           </div>
         </div>
         <SplitWarning split={more?.split ?? null} />
-        {route.remarks && <p className="rounded-md bg-[#FEE8E6] px-3 py-2.5 text-[13.5px] text-[#B42318]">{route.remarks}</p>}
-        <RouteStrip route={route} />
-        {t.description && <p className="max-w-[75ch] text-[#2B2F3A]">{t.description}</p>}
-        <dl className="grid grid-cols-2 gap-4 rounded-lg bg-[#F7F8FA] p-4 xl:grid-cols-4">
-          {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-xs text-[#566074]">{k}</dt><dd className="break-words text-[13.5px] font-medium">{v}</dd></div>)}
-        </dl>
-
-        <section>
-          <div className="mb-1 flex items-baseline justify-between"><h2 className="!text-[15px]">Line items</h2>{(route.mine || canEdit) && <Link href={`/requests/${t.id}`} className="q-link text-[13px]">Open full request</Link>}</div>
-          <ul>
-            {extras.items.slice(0, 6).map((it, i) => (
-              <li key={i} className="flex justify-between gap-4 border-t border-[#DCDFE6] py-[9px] text-[13.5px]">
-                <span className="min-w-0"><span className="font-medium">{it.name}</span> <span className="text-[#566074]">× {it.quantity ?? 1}</span></span>
-                <span className="shrink-0 tabular-nums">{it.price == null ? "" : money(it.price * (it.quantity ?? 1), t.itemCurrency)}</span>
-              </li>
-            ))}
-            {extras.items.length > 6 && <li className="border-t border-[#DCDFE6] py-[9px] text-[13px] text-[#566074]">and {extras.items.length - 6} more</li>}
-          </ul>
-        </section>
+        {route.remarks && <p className="rounded-md bg-[#FFEDE6] px-3 py-2.5 text-[13.5px] text-[#8F2A0C]"><span className="font-semibold">Sent back with: </span>{route.remarks}</p>}
+        {t.description && <p className="max-w-[75ch] whitespace-pre-line text-[#2B2F3A]">{t.description}</p>}
+        <div className="rounded-lg border border-[#DCDFE6] p-1"><ItemsTable items={extras.items} currency={t.itemCurrency} total={t.itemCurrency === t.currency ? t.amount : null} /></div>
 
         {extras.files.length > 0 && (
           <section className="flex flex-wrap gap-2" aria-label="Files">
-            {extras.files.map((f) => (
-              <a key={f.id} href={withBase(`/api/requests/${t.id}/attachments/${f.id}`)} className="inline-flex h-9 max-w-full items-center gap-2 rounded-md border border-[#C3C8D2] px-3 text-[13px] hover:bg-[#F7F8FA]"><Icon name="file" size={14} /><span className="truncate">{f.originalName}</span></a>
-            ))}
+            {extras.files.map((f) => {
+              const preview = /^(application\/pdf|image\/(png|jpeg|gif|webp))$/.test(f.mimeType ?? "");
+              return (
+                <a key={f.id} href={withBase(`/api/requests/${t.id}/attachments/${f.id}${preview ? "?preview=1" : ""}`)} {...(preview ? { target: "_blank", rel: "noopener" } : {})}
+                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md border border-[#C3C8D2] px-3 text-[13px] hover:bg-[#F7F8FA]">
+                  <Icon name="file" size={14} /><span className="truncate">{f.originalName}</span><span className="text-[#566074]">{preview ? "Preview" : "Download"}</span>
+                </a>
+              );
+            })}
           </section>
         )}
 
-        {extras.activity.length > 0 && (
-          <section>
-            <h2 className="mb-2 !text-[15px]">Activity</h2>
-            <ul className="space-y-3">
-              {extras.activity.slice(0, 5).map((a) => (
-                <li key={a.id} className="flex gap-2.5 text-[13.5px]">
-                  <Avatar name={a.who} size={26} />
-                  <div className="min-w-0"><p><span className="font-medium">{a.who}</span> {actionText(a.action)} <span className="text-[#566074]">· {dateTime(a.at)}</span></p>{a.remarks && <p className="text-[#2B2F3A]">{a.remarks}</p>}</div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <details key={t.id} className="rounded-lg bg-[#F7F8FA] px-4 py-3">
+          <summary className="cursor-pointer text-[13.5px]">{line ? <span className="font-medium">{line} </span> : null}<span className="q-link">Show route</span></summary>
+          <div className="pt-3"><RouteStrip route={route} /></div>
+        </details>
+
+        <TicketComments key={`talk-${t.id}`} ticketId={t.id} events={events} />
+        <Link href={`/requests/${t.id}`} className="q-link self-start text-[13px]">Open full request</Link>
       </div>
 
-      {route.mine ? <DecisionButtons key={t.id} ticketId={t.id} board={route.board} className="px-4 py-3 sm:px-8" /> : (
-        <div className="sticky bottom-0 flex justify-end gap-2.5 border-t border-[#DCDFE6] bg-white px-4 py-3 sm:px-8">
-          {canEdit ? <Link className="btn-primary max-sm:w-full" href={`/requests/${t.id}/edit`}>{t.status === "DRAFT" ? "Finish and submit" : "Correct and resubmit"}</Link>
-            : <Link className="btn-secondary max-sm:w-full" href={`/requests/${t.id}`}>Open full request</Link>}
-        </div>
+      {route.mine ? (
+        <DecisionButtons
+          key={t.id} ticketId={t.id} requestId={t.requestId} requester={t.requesterName} amount={money(t.amount, t.currency)}
+          large={(t.amount ?? 0) > 500000} board={route.board} finance={route.finance} budget={more?.budget ?? null} className="px-4 py-3 sm:px-8"
+        />
+      ) : next && (
+        <div className="sticky bottom-0 flex justify-end border-t border-[#DCDFE6] bg-white px-4 py-3 sm:px-8"><Link className="btn-primary max-sm:w-full" href={next.href}>{next.label}</Link></div>
       )}
     </>
   );

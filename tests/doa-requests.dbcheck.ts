@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { query, queryOne } from "../src/lib/db";
 import { decide, submitRequest } from "../src/lib/doa/requests";
+import { recordOrder, remind, reportProblem, withdraw } from "../src/lib/doa/lifecycle";
 import type { RequestInput } from "../src/lib/doa/types";
 
 async function user(local: string) {
@@ -25,7 +26,7 @@ async function approveAll(id: string) {
   const users = await query<{ id: string; email: string }>("SELECT id, email FROM users");
   for (let i = 0; i < 20 && (await status(id)) === "PENDING_DOA_APPROVAL"; i++) {
     const [step] = await active(id);
-    await decide(id, "approve", users.find((u) => u.id === step.assigneeIds[0])!);
+    await decide(id, "approve", users.find((u) => u.id === step.assigneeIds[0])!, "", "BUDGETED");
   }
 }
 
@@ -75,6 +76,76 @@ async function main() {
   const results = await Promise.allSettled([decide(c, "approve", who), decide(c, "approve", who)]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   console.log("PASS two clicks at once approve only once");
+
+  const buyer = { ...(await user("ceo")), roles: ["PRODUCTION"] };
+  const owner = { ...requester, roles: ["REQUESTER"] };
+  const order = (amount: number) => ({ supplier: "Vendor A", number: "PO-1", orderDate: "2026-01-05", expectedDate: "2026-01-20", amount });
+  /** A draft with a real line and total, as the form saves it. */
+  const priced = async (amount: number) => {
+    const id = await draft(requester.id);
+    await query("INSERT INTO ticket_line_items (ticket_id, sort_order, component_name, cost_per_item, quantity) VALUES ($1,0,'Part',$2,1)", [id, amount]);
+    await query("UPDATE tickets SET estimated_cost = $2, cost_currency = 'INR' WHERE id = $1", [id, amount]);
+    await submitRequest(id, input(amount), requester);
+    return id;
+  };
+
+  const d = await priced(100000);
+  await approveAll(d);
+  await assert.rejects(recordOrder(d, owner, order(100000)), /Only the Procurement Team/);
+  assert.equal((await recordOrder(d, buyer, order(150000))).reapproval, true);
+  assert.equal(await status(d), "PENDING_DOA_APPROVAL");
+  await assert.rejects(recordOrder(d, buyer, order(150000)), /not waiting to be ordered/);
+  await approveAll(d);
+  assert.equal((await recordOrder(d, buyer, order(152000))).reapproval, false);
+  assert.equal(await status(d), "ORDER_PLACED");
+  console.log("PASS an order well above the approval is approved again first");
+
+  await query("UPDATE tickets SET status = 'DELIVERED_TO_REQUESTER', delivered_at = now() WHERE id = $1", [d]);
+  await assert.rejects(reportProblem(d, { ...owner, id: "00000000-0000-0000-0000-000000000000" }, "x"), /Only the requester/);
+  await reportProblem(d, owner, "one is broken");
+  assert.equal(await status(d), "ORDER_PLACED");
+  console.log("PASS a delivery problem goes back to Procurement");
+
+  const e = await priced(100000);
+  await assert.rejects(withdraw(e, owner, "  "), /Say why/);
+  await remind(e, owner);
+  await assert.rejects(remind(e, owner), /last 24 hours/);
+  await withdraw(e, owner, "no longer needed");
+  assert.equal(await status(e), "WITHDRAWN");
+  assert.equal((await active(e)).length, 0);
+  await assert.rejects(withdraw(e, owner, "again"), /cannot be withdrawn/);
+  await assert.rejects(decide(e, "approve", await user("ceo")), /not waiting for approval/);
+  console.log("PASS a withdrawn request is finished");
+
+  const f = await priced(100000);
+  let changed = false;
+  for (let i = 0; i < 20 && (await status(f)) === "PENDING_DOA_APPROVAL"; i++) {
+    const step = (await queryOne<{ role: string; who: string }>(
+      "SELECT role, assignee_ids[1]::text AS who FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'ACTIVE' ORDER BY seq LIMIT 1", [f]))!;
+    const who = (await queryOne<{ id: string; email: string }>("SELECT id, email FROM users WHERE id = $1", [step.who]))!;
+    if (step.role === "FC" && !changed) {
+      await assert.rejects(decide(f, "approve", who), /Confirm whether this is budgeted/);
+      await decide(f, "approve", who, "", "UNBUDGETED");
+      changed = true;
+    } else await decide(f, "approve", who, "", "UNBUDGETED");
+  }
+  assert.ok(changed, "the route had a Finance Controller step");
+  assert.equal((await queryOne<{ budgetType: string }>("SELECT budget_type FROM tickets WHERE id = $1", [f]))!.budgetType, "UNBUDGETED");
+  assert.equal(await status(f), "ASSIGNED_TO_PRODUCTION");
+  console.log("PASS Finance corrects the budget status and the route follows");
+
+  // above 2 lakh, unbudgeted adds the CTO and the CEO, and moves Head Innovation to where the SPOC was
+  const g = await priced(500000);
+  for (let i = 0; i < 20 && (await status(g)) === "PENDING_DOA_APPROVAL"; i++) {
+    const step = (await queryOne<{ who: string }>(
+      "SELECT assignee_ids[1]::text AS who FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'ACTIVE' ORDER BY seq LIMIT 1", [g]))!;
+    const who = (await queryOne<{ id: string; email: string }>("SELECT id, email FROM users WHERE id = $1", [step.who]))!;
+    await decide(g, "approve", who, "", "UNBUDGETED");
+  }
+  const took = await query<{ positionCode: string }>("SELECT position_code FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'APPROVED' ORDER BY seq", [g]);
+  for (const needed of ["HEAD_INNOVATION", "CTO", "FC", "CFO", "CEO"]) assert.ok(took.some((s) => s.positionCode === needed), `${needed} approved`);
+  assert.equal(await status(g), "ASSIGNED_TO_PRODUCTION");
+  console.log("PASS a budget correction still asks everyone the new route names");
   process.exit(0);
 }
 

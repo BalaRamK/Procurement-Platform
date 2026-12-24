@@ -17,7 +17,7 @@ export default async function AdminRequestOptionsPage() {
         </Link>
       </div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Products & charge codes</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Products and charge codes</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-200">
           Manage project/customer names and charge codes that appear in the New request form dropdowns.
         </p>

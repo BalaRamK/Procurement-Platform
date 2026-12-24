@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import { doaEnabled } from "@/lib/doa/enabled";
 import { query } from "@/lib/db";
 import { getSkipL1Teams } from "@/lib/approval-routing";
 import { startsAtFinance } from "@/lib/team-flow";
@@ -54,7 +55,7 @@ export default async function ApprovalRoutingPage() {
         </Link>
       </div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Approval routing</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{doaEnabled() ? "Earlier route settings" : "Approval routing"}</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-200">
           Choose which teams skip L1 approval. For those teams, new and re-raised requests go straight to the Department Head, which
           suits a team where one person holds both roles.

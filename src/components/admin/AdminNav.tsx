@@ -6,11 +6,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 const LINKS: [string, string][] = [
   ["/admin", "Users and roles"],
   ["/admin/doa", "Approval limits and approvers"],
-  ["/admin/request-options", "Request options"],
+  ["/admin/request-options", "Products and charge codes"],
   ["/admin/approval-routing", "Earlier route settings"],
   ["/admin/email-templates", "Email templates"],
   ["/admin/email-templates?tab=delivery", "Email delivery"],
-  ["/admin/reports", "Reports and storage"],
 ];
 
 /** The admin area's own menu in the new design: a side list on a computer, a scrolling row on a phone. */

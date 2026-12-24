@@ -325,11 +325,14 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   ];
 
   if (doaEnabled()) {
+    // the new buttons cover ordering and delivery; these older ones are only for approvals on the earlier route
+    const earlier = canShowWorkflowActions && !["ASSIGNED_TO_PRODUCTION", "ORDER_PLACED", "DELIVERED_TO_REQUESTER"].includes(ticket.status);
     return (
       <RequestView
         ticketId={ticket.id}
         userId={session.user.id}
         isAdmin={activeRole === "SUPER_ADMIN"}
+        isProduction={isProduction}
         l1Skipped={!!ticket.l1Skipped}
         canUpload={canUploadAttachments || isStepAssignee}
         canDeleteFiles={(isRequester || isOwn) && (ticket.status === "DRAFT" || ticket.status === "RETURNED_FOR_DETAILS")}
@@ -338,18 +341,15 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           .map((f) => [f.label, String(f.value)] as [string, string])}
         rejection={isRejected ? { by: ticket.rejectedByName || ticket.rejectedByEmail || null, stage: ticket.rejectedStage || null, remarks: ticket.rejectionRemarks! } : null}
         quote={ticket.alternateQuoteState === "REQUESTED" ? "Another quote was asked for from the Procurement Team." : ticket.alternateQuoteState === "SUBMITTED" ? `The Procurement Team sent another quote.${ticket.alternateQuoteRemarks ? ` ${ticket.alternateQuoteRemarks}` : ""}` : null}
-        actionsAreUrgent={canShowWorkflowActions}
-        actions={canShowActions ? (
+        actions={earlier ? (
           <TicketActions
             ticketId={ticket.id}
             status={ticket.status}
-            isRequester={isRequester && !doaStage}
+            isRequester={isRequester}
             isProduction={isProduction}
             isFinanceApprover={isFinanceApprover}
             canCancelAlternateQuote={canCancelAlternateQuote}
             alternateQuoteState={ticket.alternateQuoteState ?? null}
-            canDeleteTicket={canDeleteTicket}
-            canApproveActions={canShowWorkflowActions}
           />
         ) : null}
       />

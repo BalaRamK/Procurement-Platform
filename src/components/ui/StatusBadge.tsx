@@ -42,14 +42,22 @@ const TONE: Record<string, [string, string]> = {
   grey: ["bg-[#ECEEF2] text-[#566074]", "bg-[#8A91A0]"],
   amber: ["bg-[#FFF3DB] text-[#8A5300]", "bg-[#D98A00]"],
   blue: ["bg-[#E8EEFC] text-[#1E4FBF]", "bg-[#1E4FBF]"],
-  teal: ["bg-[#DDF3F1] text-[#0B5F59]", "bg-[#0F7F77]"],
   green: ["bg-[#E1F4E8] text-[#17663A]", "bg-[#17663A]"],
   red: ["bg-[#FEE8E6] text-[#B42318]", "bg-[#B42318]"],
+  orange: ["bg-[#FFEDE6] text-[#A8351A]", "bg-[#F76641]"],
 };
 const STATUS_TONE: Record<string, string> = {
-  DRAFT: "grey", CLOSED: "grey", RETURNED_FOR_DETAILS: "red", REJECTED: "red", ASSIGNED_TO_PRODUCTION: "blue", ORDER_PLACED: "blue",
-  DELIVERED_TO_REQUESTER: "teal", CONFIRMED_BY_REQUESTER: "green",
+  DRAFT: "grey", CLOSED: "grey", RETURNED_FOR_DETAILS: "orange", REJECTED: "red", WITHDRAWN: "grey", ASSIGNED_TO_PRODUCTION: "blue", ORDER_PLACED: "blue",
+  DELIVERED_TO_REQUESTER: "orange", CONFIRMED_BY_REQUESTER: "green",
 };
+
+/** The words the new version uses for each status. */
+const PLAIN: Record<string, string> = {
+  DRAFT: "Draft", PENDING_DOA_APPROVAL: "Waiting for approval", RETURNED_FOR_DETAILS: "Sent back",
+  ASSIGNED_TO_PRODUCTION: "To be ordered", ORDER_PLACED: "Ordered", DELIVERED_TO_REQUESTER: "Delivered",
+};
+
+export const plainStatus = (status: string) => PLAIN[status] ?? STATUS_LABELS[status] ?? status;
 
 export function Chip({ tone, children }: { tone: string; children: React.ReactNode }) {
   const [chip, dot] = TONE[tone] ?? TONE.grey;
@@ -64,7 +72,7 @@ export function StatusBadge({
   label?: string;
 }) {
   if (process.env.NEXT_PUBLIC_DOA_ENABLED === "true") {
-    return <Chip tone={STATUS_TONE[status] ?? (status.startsWith("PENDING_") ? "amber" : "grey")}>{label ?? (status === "DRAFT" ? "Draft" : status === "RETURNED_FOR_DETAILS" ? "Sent back" : STATUS_LABELS[status] ?? status)}</Chip>;
+    return <Chip tone={STATUS_TONE[status] ?? (status.startsWith("PENDING_") ? "amber" : "grey")}>{label ?? plainStatus(status)}</Chip>;
   }
   const className = STATUS_STYLES[status] ?? "bg-slate-400/20 text-slate-700 border-slate-300/40 dark:bg-slate-500/25 dark:text-slate-200 dark:border-slate-400/40";
   const displayLabel = label ?? STATUS_LABELS[status] ?? status;

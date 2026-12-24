@@ -1,3 +1,4 @@
+import { doaEnabled } from "@/lib/doa/enabled";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -79,6 +80,12 @@ export async function POST(
   } catch (e) {
     console.error("[POST /api/requests/:id/attachments]", e);
     return NextResponse.json({ error: "The file could not be saved on the server. Please contact support." }, { status: 500 });
+  }
+
+  if (doaEnabled()) {
+    await query("INSERT INTO approval_logs (ticket_id, user_email, user_id, action, remarks) VALUES ($1,$2,$3,'file_added',$4)", [
+      ticketId, session.user.email, session.user.id, files.map((f) => f.name).join(", "),
+    ]);
   }
 
   return NextResponse.json({ ok: true, attachments });

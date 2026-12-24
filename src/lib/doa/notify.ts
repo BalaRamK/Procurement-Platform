@@ -82,9 +82,9 @@ async function ask(ticketId: string, assigneeIds: string[], board: boolean) {
   const seen = await queryOne<{ action: string; remarks: string | null }>(
     `SELECT a.action, a.remarks FROM approval_logs a
      WHERE a.ticket_id = $1 AND a.user_id = ANY($2::uuid[]) AND a.action IN ('approved','returned')
-       AND a.created_at < (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action = 'resubmitted')
+       AND a.created_at < (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action IN ('resubmitted','order_over_amount'))
        AND NOT EXISTS (SELECT 1 FROM approval_logs b WHERE b.ticket_id = $1 AND b.user_id = a.user_id AND b.action = 'approved'
-             AND b.created_at > (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action = 'resubmitted'))
+             AND b.created_at > (SELECT max(created_at) FROM approval_logs WHERE ticket_id = $1 AND action IN ('resubmitted','order_over_amount')))
      ORDER BY a.created_at DESC LIMIT 1`,
     [ticketId, assigneeIds]
   );
@@ -177,4 +177,78 @@ export async function notifyFlow(ticketId: string, progress = false) {
   } catch (e) {
     console.error("[DoA email]", e);
   }
+}
+
+async function activeApprovers(ticketId: string) {
+  const steps = await query<{ assigneeIds: string[] }>(
+    "SELECT assignee_ids::text[] AS assignee_ids FROM ticket_approval_steps WHERE ticket_id = $1 AND state = 'ACTIVE'", [ticketId]);
+  const ids: string[] = [];
+  for (const step of steps) {
+    const away = await awayUserIds(step.assigneeIds.slice(0, 1));
+    ids.push(...(away.length > 0 ? step.assigneeIds : step.assigneeIds.slice(0, 1)));
+  }
+  return emails(ids);
+}
+
+/** Whoever the request is waiting on now, and what they are asked to do. Nothing for a finished request. */
+async function waitingOn(t: Summary): Promise<Omit<Mail, "subject"> | null> {
+  if (t.status === "PENDING_DOA_APPROVAL") return { to: await activeApprovers(t.id), heading: "Still waiting for your decision", intro: "This request has not been decided yet." };
+  if (t.status === "RETURNED_FOR_DETAILS") return { to: [t.requesterEmail], heading: "Your request is waiting for a correction", intro: "It was sent back to you and has not been resubmitted.", remarks: t.remarks };
+  if (t.status === "ASSIGNED_TO_PRODUCTION") return { to: await getProductionEmails(), heading: "Still to be ordered", intro: "This request is approved and the order has not been recorded." };
+  if (t.status === "ORDER_PLACED") return { to: await getProductionEmails(), heading: "Delivery is due", intro: "The expected delivery date has passed. Mark it delivered, or follow up with the supplier." };
+  if (t.status === "DELIVERED_TO_REQUESTER") return { to: [t.requesterEmail], heading: "Did you receive it?", intro: "Confirm that it arrived, or report what is missing or damaged." };
+  return null;
+}
+
+async function safely(work: () => Promise<void>) {
+  try {
+    await work();
+  } catch (e) {
+    console.error("[DoA email]", e);
+  }
+}
+
+export function notifyReminder(ticketId: string) {
+  return safely(async () => {
+    const t = await summary(ticketId);
+    const mail = t && (await waitingOn(t));
+    if (t && mail) await send(t, { ...mail, subject: "Reminder" });
+  });
+}
+
+export function notifyWithdrawn(ticketId: string, reason: string, userIds: string[], buyers: boolean) {
+  return safely(async () => {
+    const t = await summary(ticketId);
+    if (!t) return;
+    const to = [t.requesterEmail, ...(await emails(userIds)), ...(buyers ? await getProductionEmails() : [])];
+    await send(t, { to: Array.from(new Set(to)), subject: "Withdrawn", heading: "A request was withdrawn", intro: "Nothing more needs to be done on it.", remarks: reason });
+  });
+}
+
+export function notifyDeliveryProblem(ticketId: string, note: string) {
+  return safely(async () => {
+    const t = await summary(ticketId);
+    if (t) await send(t, { to: await getProductionEmails(), subject: "Delivery problem", heading: "Something is missing or damaged", intro: "The requester reported a problem with the delivery.", remarks: note });
+  });
+}
+
+export function notifyOrderReapproval(ticketId: string) {
+  return safely(async () => {
+    const t = await summary(ticketId);
+    if (t) await send(t, { to: [t.requesterEmail], subject: "Needs approval again", heading: "The order costs more than was approved", intro: "It has gone back to the approvers before the order can be placed." });
+  });
+}
+
+/** A comment reaches the other side: the requester's to whoever it is waiting on, anyone else's to the requester. */
+export function notifyComment(ticketId: string, authorId: string, comment: string, alreadyTold: string[]) {
+  return safely(async () => {
+    const t = await summary(ticketId);
+    const author = await queryOne<{ name: string; email: string }>("SELECT COALESCE(name, email) AS name, email FROM users WHERE id = $1", [authorId]);
+    if (!t || !author || t.status === "DRAFT") return;
+    const fromRequester = author.email.toLowerCase() === t.requesterEmail.toLowerCase();
+    const waiting = fromRequester ? await waitingOn(t) : null;
+    const skip = new Set([author.email, ...alreadyTold].map((e) => e.toLowerCase()));
+    const to = (fromRequester ? waiting?.to ?? [] : [t.requesterEmail]).filter((e) => !skip.has(e.toLowerCase()));
+    await send(t, { to, subject: "Comment", heading: `${author.name} commented`, intro: "Reply on the request page.", remarks: comment });
+  });
 }

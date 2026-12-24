@@ -49,3 +49,28 @@ ALTER TABLE doa_absences ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 
 -- Who besides Super Admins may open Insights (reports).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS insights_access BOOLEAN NOT NULL DEFAULT false;
+
+-- A submitted request is never deleted; it is withdrawn, with a reason.
+ALTER TYPE "TicketStatus" ADD VALUE IF NOT EXISTS 'WITHDRAWN';
+
+-- What Procurement ordered, recorded at "Order placed". The amount is in the request's own currency.
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_supplier TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_number TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_date DATE;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_expected_date DATE;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_amount NUMERIC(16,2);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS order_recorded_by UUID REFERENCES users(id) ON DELETE SET NULL;
+
+-- When whoever the request is waiting on was last reminded.
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
+
+-- Who changed an approver, a limit, an expense-head switch or an exchange rate, and from what to what.
+CREATE TABLE IF NOT EXISTS settings_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  actor_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  old_value TEXT,
+  new_value TEXT
+);

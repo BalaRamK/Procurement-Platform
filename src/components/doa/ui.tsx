@@ -40,7 +40,7 @@ export function AgeChip({ status, days, step }: { status: string; days: number; 
   if (!isWaiting(status)) return null;
   const late = days > OVERDUE_DAYS;
   return (
-    <span title={step ? shortStep(step) : undefined} className={`max-w-[190px] truncate rounded px-1.5 py-0.5 font-mono text-[11.5px] ${late ? "bg-[#FEE8E6] text-[#B42318]" : "bg-[#ECEEF2] text-[#566074]"}`}>
+    <span title={step ? shortStep(step) : undefined} className={`max-w-[190px] truncate rounded px-1.5 py-0.5 font-mono text-[12px] ${late ? "bg-[#FEE8E6] text-[#B42318]" : "bg-[#ECEEF2] text-[#566074]"}`}>
       {days < 1 ? "Today" : `${days}d`}{step ? ` at ${shortStep(step)}` : ""}
     </span>
   );

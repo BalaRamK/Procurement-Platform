@@ -8,15 +8,29 @@ export const dynamic = "force-dynamic";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-/** A person's own away dates. */
+/** A person's own away dates, and who is told in their place for each position they mainly hold. */
 export async function GET() {
   const { user, response } = await doaUser();
   if (response) return response;
   try {
-    return NextResponse.json(
-      await query(`SELECT id, from_date::text AS from_date, to_date::text AS to_date FROM doa_absences
-                   WHERE user_id = $1 AND to_date >= current_date ORDER BY from_date`, [user.id])
-    );
+    const [absences, cover] = await Promise.all([
+      query(`SELECT id, from_date::text AS from_date, to_date::text AS to_date FROM doa_absences
+             WHERE user_id = $1 AND to_date >= current_date ORDER BY from_date`, [user.id]),
+      query(
+        `SELECT p.label AS position, mine.scope_value AS team,
+                string_agg(DISTINCT COALESCE(u.name, u.email), ', ') AS alternates
+           FROM doa_position_holders mine
+           JOIN doa_positions p ON p.code = mine.position_code
+           LEFT JOIN doa_position_holders other ON other.position_code = mine.position_code AND other.is_alternate AND other.active
+             AND other.scope_value IS NOT DISTINCT FROM mine.scope_value AND other.user_id <> mine.user_id
+           LEFT JOIN users u ON u.id = other.user_id AND u.status = true
+          WHERE mine.user_id = $1 AND mine.active AND NOT mine.is_alternate
+          GROUP BY p.label, mine.scope_value
+          ORDER BY p.label, mine.scope_value`,
+        [user.id]
+      ),
+    ]);
+    return NextResponse.json({ absences, cover });
   } catch (e) {
     return doaFailure(e);
   }

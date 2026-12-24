@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { EnvBanner } from "@/components/EnvBanner";
+import { Toast } from "@/components/doa/Toast";
 import "./globals.css";
 import "./doa-theme.css";
 import { doaEnabled } from "@/lib/doa/enabled";
@@ -35,6 +36,7 @@ export default function RootLayout({
         <EnvBanner />
         <ThemeProvider>
           <SessionProvider>{children}</SessionProvider>
+          {doaEnabled() && <Toast />}
         </ThemeProvider>
       </body>
     </html>

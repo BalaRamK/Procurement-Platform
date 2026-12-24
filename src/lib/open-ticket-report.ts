@@ -93,7 +93,7 @@ export const OPEN_TICKET_REPORT_SQL = `WITH line_items AS (
        FROM users
        WHERE roles @> ARRAY['PRODUCTION']::"UserRole"[] AND status = true
      ) prod ON true
-     WHERE t.status NOT IN ('CLOSED', 'REJECTED')
+     WHERE t.status::text NOT IN ('CLOSED', 'REJECTED', 'WITHDRAWN')
      ORDER BY t.created_at DESC`;
 
 function clean(value: string | null | undefined) {

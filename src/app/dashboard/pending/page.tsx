@@ -52,7 +52,7 @@ export default async function PendingApprovalsPage() {
 
   if (role === "VERTICAL_OWNER" && userTeam) {
     const rows = await query<Record<string, unknown>>(
-      `${TICKET_JOIN_REQ} WHERE t.team_name = $1 AND t.status NOT IN ('DRAFT', 'CLOSED', 'REJECTED', 'CONFIRMED_BY_REQUESTER') ORDER BY t.updated_at DESC`,
+      `${TICKET_JOIN_REQ} WHERE t.team_name = $1 AND t.status::text NOT IN ('DRAFT', 'CLOSED', 'REJECTED', 'WITHDRAWN', 'CONFIRMED_BY_REQUESTER') ORDER BY t.updated_at DESC`,
       [userTeam]
     );
     return (
@@ -113,7 +113,7 @@ export default async function PendingApprovalsPage() {
 
   if (role === "SUPER_ADMIN") {
     const rows = await query<Record<string, unknown>>(
-      `${TICKET_JOIN_REQ} WHERE t.status NOT IN ('DRAFT', 'CLOSED', 'REJECTED', 'CONFIRMED_BY_REQUESTER') ORDER BY t.updated_at DESC`
+      `${TICKET_JOIN_REQ} WHERE t.status::text NOT IN ('DRAFT', 'CLOSED', 'REJECTED', 'WITHDRAWN', 'CONFIRMED_BY_REQUESTER') ORDER BY t.updated_at DESC`
     );
     return (
       <RequesterDashboardEnhanced
