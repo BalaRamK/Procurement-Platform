@@ -203,7 +203,7 @@ export function DoaSettings() {
         )}
       </section>
 
-      <div className="card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 p-4">
+      <div className="q-glass card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 p-4">
         <p role="status" className="mr-auto">{dirty ? `${changes.length} unsaved change${changes.length > 1 ? "s" : ""}` : saved || "No changes"}</p>
         {error && <p role="alert" className="w-full text-red-600 sm:w-auto">{error}</p>}
         <button type="button" className="btn-secondary" disabled={!dirty || busy} onClick={cancel}>Cancel</button>

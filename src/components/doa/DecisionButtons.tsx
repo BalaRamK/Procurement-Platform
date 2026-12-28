@@ -72,7 +72,7 @@ export function DecisionButtons({ ticketId, requestId, requester, amount, large,
   }
 
   return (
-    <div className={`sticky bottom-0 z-10 space-y-2.5 border-t border-[#DCDFE6] bg-white ${className}`}>
+    <div className={`q-glass sticky bottom-0 z-10 space-y-2.5 border-t border-[#DCDFE6] bg-white ${className}`}>
       {board && <p className="text-[13px] text-[#566074]">Attach the Board resolution under Files on the full request, then confirm it.</p>}
       {finance && !box && (
         <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px]">

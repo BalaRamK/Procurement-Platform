@@ -88,7 +88,7 @@ export async function RequestsView({ viewer, params }: { viewer: Viewer; params:
   const csv = list.map((t) => [t.requestId ?? "Draft", t.title, t.requesterName, words(t.team), t.project, t.amount ?? "", t.currency, plainStatus(t.status), waitingOn(t) ?? "", waitingOn(t) ? t.days : "", t.needBy ?? ""]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-lg:flex max-lg:min-h-[calc(100dvh-var(--q-top)-40px)] max-lg:flex-col">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>Requests</h1>

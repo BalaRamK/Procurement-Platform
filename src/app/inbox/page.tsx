@@ -69,7 +69,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="lg:flex lg:h-[calc(100dvh-var(--q-top))]">
-      <section aria-label={heading} className={`flex shrink-0 flex-col px-4 py-5 lg:flex lg:w-[360px] lg:border-r lg:border-[#DCDFE6] xl:w-[420px] ${chosen ? "hidden" : ""}`}>
+      <section aria-label={heading} className={`flex shrink-0 flex-col px-4 py-5 lg:flex max-lg:min-h-[calc(100dvh-var(--q-top))] lg:w-[360px] lg:border-r lg:border-[#DCDFE6] xl:w-[420px] ${chosen ? "hidden" : ""}`}>
         <div className="flex items-center justify-between gap-3">
           <h1 className="!text-[22px]">{heading}</h1>
           <details key={filter?.[0] ?? "none"} className="relative">
@@ -128,7 +128,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <PhoneTabs active="inbox" canRaise={canRaise} />
       </section>
 
-      <section aria-label="Selected request" className={`min-w-0 flex-1 flex-col bg-white lg:flex lg:overflow-y-auto ${chosen ? "flex min-h-[calc(100dvh-var(--q-top))]" : "hidden"}`}>
+      <section aria-label="Selected request" className={`min-w-0 flex-1 q-pane flex-col bg-white lg:flex lg:overflow-y-auto ${chosen ? "flex min-h-[calc(100dvh-var(--q-top))]" : "hidden"}`}>
         {selected ? <InboxDetail ticket={selected} userId={user.id} buyer={!!user.roles?.some((r) => r === "PRODUCTION" || r === "SUPER_ADMIN")} position={view === "todo" ? `${at + 1} of ${rows.length}` : ""} readOnly={readOnly} /> : <p className="m-auto p-8 text-[#566074]">Choose a request to see it here.</p>}
       </section>
       <InboxKeys prev={at > 0 ? href({ id: rows[at - 1].id }) : null} next={rows[at + 1] ? href({ id: rows[at + 1].id }) : null} />

@@ -394,7 +394,7 @@ export function DoaRequestForm({ initial = emptyDoaForm, userTeam, returnNote }:
             )}
           </div>
           {/* on a phone and tablet the total and Submit stay at the bottom of the screen */}
-          <div className="max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-20 max-xl:border-t max-xl:border-[#DCDFE6] max-xl:bg-white max-xl:px-4 max-xl:py-3 space-y-2">
+          <div className="max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-20 max-xl:border-t max-xl:border-[#DCDFE6] max-xl:bg-white max-xl:px-4 max-xl:py-3 space-y-2 q-glass-phone">
             {error && <p role="alert" className="text-[13px] text-[#B42318]">{error}</p>}
             <p className="text-[13px] font-semibold xl:hidden">Total {money(total, form.currency)}</p>
             <div className="flex gap-2 xl:flex-col">

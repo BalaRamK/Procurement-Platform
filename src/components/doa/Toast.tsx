@@ -25,7 +25,7 @@ export function Toast() {
   // the region is always there, so a screen reader hears what is put into it
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--q-top)+8px)] z-50 flex justify-center px-4 print:hidden">
-      {message && <p className="max-w-lg rounded-lg bg-[#050404] px-4 py-3 text-[13.5px] text-white shadow-lg">{message}</p>}
+      {message && <p className="q-glass-dark max-w-lg rounded-lg bg-[#050404] px-4 py-3 text-[13.5px] text-white shadow-lg">{message}</p>}
     </div>
   );
 }
