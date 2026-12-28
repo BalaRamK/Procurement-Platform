@@ -112,8 +112,13 @@ export function UserManagement({ users: initialUsers, roleLabels, currentUserId,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, status }),
       });
-      if (!res.ok) throw new Error("Failed to update");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as { error?: string }).error ?? "Failed to update");
+      }
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, status } : u)));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to update user");
     } finally {
       setUpdating(null);
     }

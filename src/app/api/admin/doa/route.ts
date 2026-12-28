@@ -24,7 +24,7 @@ export async function GET() {
       query(`SELECT DISTINCT ON (currency) currency, rate_to_inr::float8 AS rate_to_inr FROM doa_fx_rates
              ORDER BY currency, effective_from DESC, created_at DESC`),
       query(`SELECT h.id, h.changed_at, COALESCE(u.name, h.actor_email) AS who, h.subject, h.old_value, h.new_value
-             FROM settings_history h LEFT JOIN users u ON u.id = h.actor_id ORDER BY h.changed_at DESC LIMIT 100`),
+             FROM settings_history h LEFT JOIN users u ON u.id = h.actor_id ORDER BY h.changed_at DESC LIMIT 500`),
     ]);
     return NextResponse.json({ positions, holders, users, thresholds, heads, fx, history });
   } catch (e) {

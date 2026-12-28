@@ -7,6 +7,7 @@ import { query, queryOne } from "@/lib/db";
 import type { UserRole, TeamName } from "@/types/db";
 import { USER_ROLES, TEAM_NAMES } from "@/types/db";
 import { z } from "zod";
+import { describeAccess, LAST_ADMIN_MESSAGE, recordAccessChange, removesLastAdmin } from "@/lib/user-access";
 import { ensureProductionStatusAccessColumn } from "@/lib/production-status-access";
 
 const ROLES_REQUIRING_TEAM: UserRole[] = ["REQUESTER", "VERTICAL_OWNER", "FUNCTIONAL_HEAD", "L1_APPROVER"];
@@ -65,10 +66,16 @@ export async function POST(req: NextRequest) {
     const { emails, roles, team, productionStatusAccess } = bulkParsed.data;
     const roleTeamError = validateRoleTeamCombination(roles, team);
     if (roleTeamError) return NextResponse.json({ error: roleTeamError }, { status: 400 });
+    // check everyone first, so nothing is half applied
+    if (!roles.includes("SUPER_ADMIN")) {
+      const rewritten = await query<{ id: string }>("SELECT id FROM users WHERE email = ANY($1::text[]) AND profile_name = 'Default'", [emails.map((e) => e.trim().toLowerCase())]);
+      if (await removesLastAdmin(rewritten.map((u) => u.id))) return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 400 });
+    }
     const results: { email: string; created: boolean; updated: boolean }[] = [];
     for (const raw of emails) {
       const normalizedEmail = raw.trim().toLowerCase();
       const existing = await queryOne<{ id: string }>("SELECT id FROM users WHERE email = $1 AND profile_name = 'Default'", [normalizedEmail]);
+      const before = existing ? await describeAccess(existing.id) : null;
       if (existing) {
         await query(
           "UPDATE users SET roles = $1, team = $2, status = true, updated_at = now() WHERE id = $3",
@@ -88,6 +95,8 @@ export async function POST(req: NextRequest) {
           [productionStatusAccess, normalizedEmail]
         );
       }
+      const now = await queryOne<{ id: string }>("SELECT id FROM users WHERE email = $1 AND profile_name = 'Default'", [normalizedEmail]);
+      if (now) await recordAccessChange(session.user, before, await describeAccess(now.id));
     }
     return NextResponse.json({ ok: true, bulk: true, results });
   }
@@ -111,6 +120,8 @@ export async function POST(req: NextRequest) {
     [normalizedEmail, profile]
   );
   if (existing) {
+    if (!roles.includes("SUPER_ADMIN") && (await removesLastAdmin([existing.id]))) return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 400 });
+    const before = await describeAccess(existing.id);
     await query(
       "UPDATE users SET name = COALESCE($1, name), roles = $2, team = $3, status = true, updated_at = now() WHERE id = $4",
       [name ?? existing.name, roles, team ?? existing.team, existing.id]
@@ -118,6 +129,7 @@ export async function POST(req: NextRequest) {
     if (productionStatusAccess !== undefined) {
       await query("UPDATE users SET production_status_access = $1 WHERE id = $2", [productionStatusAccess, existing.id]);
     }
+    await recordAccessChange(session.user, before, await describeAccess(existing.id));
     return NextResponse.json({ ok: true, user: { ...existing, roles, team, profileName: profile }, updated: true });
   }
 
@@ -130,6 +142,7 @@ export async function POST(req: NextRequest) {
   if (productionStatusAccess !== undefined) {
     await query("UPDATE users SET production_status_access = $1 WHERE id = $2", [productionStatusAccess, user.id]);
   }
+  await recordAccessChange(session.user, null, await describeAccess(user.id));
   return NextResponse.json({ ok: true, user: { ...user, profileName: profile } });
 }
 
@@ -163,6 +176,9 @@ export async function PATCH(req: NextRequest) {
     const roleTeamError = validateRoleTeamCombination(effectiveRoles, effectiveTeam);
     if (roleTeamError) return NextResponse.json({ error: roleTeamError }, { status: 400 });
   }
+
+  const losesAdmin = status === false || (roles !== undefined && !roles.includes("SUPER_ADMIN"));
+  if (losesAdmin && (await removesLastAdmin([userId]))) return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 400 });
 
   const update: string[] = [];
   const params: unknown[] = [];
@@ -212,8 +228,10 @@ export async function PATCH(req: NextRequest) {
 
   update.push("updated_at = now()");
   params.push(userId);
+  const before = await describeAccess(userId);
   await query(`UPDATE users SET ${update.join(", ")} WHERE id = $${i}`, params);
   if (status !== undefined && doaEnabled()) await refreshPendingAssignees();
+  await recordAccessChange(session.user, before, await describeAccess(userId));
   return NextResponse.json({ ok: true });
 }
 
@@ -260,6 +278,10 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
+  const before = await describeAccess(userId);
   await query("DELETE FROM users WHERE id = $1", [userId]);
+  // waiting steps must not stay with someone who no longer exists
+  if (doaEnabled()) await refreshPendingAssignees();
+  await recordAccessChange(session.user, before, null);
   return NextResponse.json({ ok: true, deleted: true });
 }
