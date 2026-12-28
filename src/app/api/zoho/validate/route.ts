@@ -1,18 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { NextResponse } from "next/server";
+import { refuseUnlessAdmin } from "@/lib/require-admin";
 import { fetchWithProxy } from "@/lib/zoho-fetch";
 import { getEffectiveAccessToken, refreshZohoBooksToken } from "@/lib/zoho-refresh";
 
 /**
  * GET /api/zoho/validate
  * Validates Zoho Books credentials (access token + org ID) by calling the Zoho Books API.
+ *
+ * Administrators only.
  */
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
-    const authToken = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!authToken?.email) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const refused = await refuseUnlessAdmin();
+    if (refused) return refused;
 
     let zohoAccessToken = getEffectiveAccessToken() ?? process.env.ZOHO_BOOKS_ACCESS_TOKEN?.trim();
     const orgId = process.env.ZOHO_BOOKS_ORG_ID?.trim();

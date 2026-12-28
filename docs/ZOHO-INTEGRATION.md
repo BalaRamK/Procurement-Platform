@@ -104,13 +104,13 @@ Use this when you have a **Server-based Application** and want a long-lived **re
 6. **Optional — refresh token:**  
    Access tokens expire. For production, implement refresh using `ZOHO_BOOKS_REFRESH_TOKEN` and `ZOHO_BOOKS_CLIENT_ID` / `ZOHO_BOOKS_CLIENT_SECRET`, and periodically replace `ZOHO_BOOKS_ACCESS_TOKEN`.
 7. **Validate credentials:**  
-   After configuring the env vars, open **your app’s** URL (e.g. `https://proc.qnulabs.com/api/zoho/validate`) while logged in. The app will call Zoho with your token and show whether credentials are valid. Do **not** open the raw Zoho API URL (e.g. zohoapis.com/books/...) in the browser—it requires the `Authorization` header and will return 404 without it.
+   After configuring the env vars, open **your app’s** URL (e.g. `https://proc.qnulabs.com/api/zoho/validate`) while logged in as an administrator. The app will call Zoho with your token and show whether credentials are valid. Do **not** open the raw Zoho API URL (e.g. zohoapis.com/books/...) in the browser—it requires the `Authorization` header and will return 404 without it.
 
 8. **Test token refresh (optional):**  
-   To verify that automatic refresh works when the access token expires, call **GET** `https://your-domain/api/zoho/refresh` while logged in. If refresh is configured correctly (refresh token, client ID, client secret, and correct `ZOHO_BOOKS_ACCOUNTS_SERVER` for your region), the response will be `{ "success": true, "message": "Token refreshed successfully" }`. Otherwise you get `success: false` with `error` and `hint`.
+   To verify that automatic refresh works when the access token expires, call **GET** `https://your-domain/api/zoho/refresh` while logged in as an administrator. If refresh is configured correctly (refresh token, client ID, client secret, and correct `ZOHO_BOOKS_ACCOUNTS_SERVER` for your region), the response will be `{ "success": true, "message": "Token refreshed successfully" }`. Otherwise you get `success: false` with `error` and `hint`.
 
 9. **Check credentials against both regions (optional):**  
-   If you get `invalid_client_secret` and are unsure whether to use the global or India server, call **GET** `https://your-domain/api/zoho/check-credentials` while logged in. The API tries the same token request against **accounts.zoho.com** and **accounts.zoho.in** and returns which one accepted your client ID, client secret, and refresh token. No token is stored. Use the `workingServer` and `message` in the response to set `ZOHO_BOOKS_ACCOUNTS_SERVER` correctly.
+   If you get `invalid_client_secret` and are unsure whether to use the global or India server, call **GET** `https://your-domain/api/zoho/check-credentials` while logged in as an administrator. The API tries the same token request against **accounts.zoho.com** and **accounts.zoho.in** and returns which one accepted your client ID, client secret, and refresh token. No token is stored. Use the `workingServer` and `message` in the response to set `ZOHO_BOOKS_ACCOUNTS_SERVER` correctly.
 
 ### 1.3 Field mapping: Zoho Books → Procurement Platform (lookup only)
 

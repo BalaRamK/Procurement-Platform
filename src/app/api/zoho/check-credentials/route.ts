@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { NextResponse } from "next/server";
+import { refuseUnlessAdmin } from "@/lib/require-admin";
 import { tryTokenExchangeWithServer } from "@/lib/zoho-refresh";
 
 const GLOBAL_SERVER = "https://accounts.zoho.com";
@@ -10,12 +10,12 @@ const INDIA_SERVER = "https://accounts.zoho.in";
  * Tries the same token (refresh) request against both Zoho accounts servers
  * (global and India) and returns which one accepts your client ID/secret/refresh token.
  * Does not change any stored token. Use to verify credentials and pick the right server.
+ *
+ * Administrators only.
  */
-export async function GET(req: NextRequest) {
-  const authToken = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  if (!authToken?.email) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET() {
+  const refused = await refuseUnlessAdmin();
+  if (refused) return refused;
 
   const [globalResult, indiaResult] = await Promise.all([
     tryTokenExchangeWithServer(GLOBAL_SERVER),

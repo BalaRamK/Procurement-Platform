@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refuseUnlessAdmin } from "@/lib/require-admin";
 import { fetchWithProxy } from "@/lib/zoho-fetch";
 import { appBaseUrl } from "@/lib/app-url";
 import { withBase } from "@/lib/base-path";
@@ -12,6 +13,10 @@ import { withBase } from "@/lib/base-path";
  * Redirect URI in Zoho API Console must match: {NEXTAUTH_URL}/api/zoho/callback
  */
 export async function GET(req: NextRequest) {
+  // the page shows Zoho tokens, so only an administrator may complete the exchange
+  const refused = await refuseUnlessAdmin();
+  if (refused) return refused;
+
   const code = req.nextUrl.searchParams.get("code");
   const location = req.nextUrl.searchParams.get("location") ?? "com";
   const errorParam = req.nextUrl.searchParams.get("error");
@@ -97,7 +102,7 @@ export async function GET(req: NextRequest) {
     <pre style="word-break:break-all; background:#f5f5f5; padding: 0.5rem;">${escapeHtml(accessToken)}</pre>
     <p><strong>ZOHO_BOOKS_REFRESH_TOKEN</strong> (use to get new access tokens; keep secret):</p>
     <pre style="word-break:break-all; background:#f5f5f5; padding: 0.5rem;">${escapeHtml(refreshToken)}</pre>
-    <p>Then run <a href="${withBase("/api/zoho/validate")}">/api/zoho/validate</a> (while logged in) to confirm.</p>
+    <p>Then run <a href="${withBase("/api/zoho/validate")}">/api/zoho/validate</a> (while logged in as an administrator) to confirm.</p>
     `,
   });
 }
