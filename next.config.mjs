@@ -6,11 +6,8 @@ const basePath = (process.env.BASE_PATH ?? "").trim().replace(/\/+$/, "");
 const nextConfig = {
   ...(basePath ? { basePath } : {}),
   env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_DOA_ENABLED: process.env.DOA_ENABLED === "true" ? "true" : "" },
-  // The app does not use next/image. Turning the optimizer off removes the /_next/image endpoint, whose
-  // remote code execution advisories are only fixed in Next.js 15.5 and later.
+  // The app does not use next/image, so the /_next/image endpoint stays off.
   images: { unoptimized: true },
-  // runs src/instrumentation.ts (the hourly away-notice check); the current version is left as it is
-  ...(process.env.DOA_ENABLED === "true" ? { experimental: { instrumentationHook: true } } : {}),
 };
 
 export default nextConfig;

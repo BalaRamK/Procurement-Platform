@@ -1,6 +1,9 @@
 /**
- * Next.js instrumentation: runs once when the Node process starts. Next.js 14 only calls it when
- * experimental.instrumentationHook is on, which next.config.mjs does for the new version only.
+ * Next.js instrumentation: runs once when the Node process starts.
+ *
+ * The new version runs its hourly away notices and waiting reminders here. The Zoho Books token refresh is opt-in
+ * (ZOHO_PROACTIVE_REFRESH="true"): the live site never ran it on Next 14, so upgrading must not start calling Zoho
+ * on its own. Tokens are still refreshed on demand.
  */
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -21,7 +24,7 @@ export async function register() {
 
     // the test site must not touch the live Zoho account
     const { isStaging } = await import("@/lib/app-env");
-    if (!isStaging()) {
+    if (process.env.ZOHO_PROACTIVE_REFRESH === "true" && !isStaging()) {
       const { refreshZohoBooksToken } = await import("@/lib/zoho-refresh");
       const runRefresh = () => {
         refreshZohoBooksToken().then((result) => {
