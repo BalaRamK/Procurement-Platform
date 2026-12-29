@@ -154,6 +154,31 @@ html[data-ui="doa"] .input-base:disabled { background-color: #ECEEF2; color: #56
   html[data-ui="doa"] .q-filter { min-height: 40px; }
 }
 
+/* Light on glass: it follows the pointer, a sheen flows across on hover, and a press ripples from where it landed.
+   Drawn as background layers, so badges that sit outside a button are not cut off. GlassLight.tsx supplies the position. */
+@property --q-light { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --q-ripple { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --q-fade { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --q-flow { syntax: "<percentage>"; inherits: false; initial-value: -60%; }
+html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card):not(:disabled):not(#q) {
+  --q-tint: 247, 102, 65;
+  --q-strength: .24;
+  background-image:
+    radial-gradient(circle at var(--q-x, 50%) var(--q-y, 50%), rgba(var(--q-tint), var(--q-fade)) 0, rgba(var(--q-tint), var(--q-fade)) var(--q-ripple), transparent calc(var(--q-ripple) + 14px)),
+    radial-gradient(90px circle at var(--q-x, 50%) var(--q-y, 50%), rgba(var(--q-tint), calc(var(--q-light) * var(--q-strength))), transparent 100%),
+    linear-gradient(112deg, transparent calc(var(--q-flow) - 18%), rgba(255, 255, 255, .75) var(--q-flow), transparent calc(var(--q-flow) + 18%));
+  background-origin: border-box;
+}
+html[data-ui="doa"] :is(.btn-primary, .btn-success, .q-filter[aria-current], .q-filter[aria-pressed="true"], header.q-bar a[href$="/requests/new"]):not(:disabled):not(#q):not(#q) { --q-tint: 255, 255, 255; --q-strength: .6; }
+html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card):not(:disabled):not(#q):is(:hover, :focus-visible) { --q-light: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card):not(:disabled):not(#q) { transition: --q-light .25s ease, --q-flow 0s, transform .22s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
+  html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card):not(:disabled):not(#q):hover { --q-flow: 160%; transition: --q-light .25s ease, --q-flow .75s ease, transform .22s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
+  html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card):not(:disabled):active:not(#q):not(#q) { transform: scale(.95); transition-duration: .08s; }
+  html[data-ui="doa"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .q-filter, .q-switch > *, header.q-bar a:not([aria-label^="QNu"]), header.q-bar button, nav.q-glass > a, nav[aria-label="Admin"] > a, a.card, a.q-card)[data-pressed]:not(#q):not(#q) { animation: q-ripple .55s ease-out; }
+}
+@keyframes q-ripple { from { --q-ripple: 0px; --q-fade: .4; } to { --q-ripple: 260px; --q-fade: 0; } }
+
 /* printing the approval record: just the record, on white */
 @media print {
   html[data-ui="doa"] body { background: #fff; }

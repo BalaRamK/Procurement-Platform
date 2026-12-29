@@ -3,6 +3,7 @@ import { SessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { EnvBanner } from "@/components/EnvBanner";
 import { Toast } from "@/components/doa/Toast";
+import { GlassLight } from "@/components/doa/GlassLight";
 import "./globals.css";
 import "./doa-theme.css";
 import { doaEnabled } from "@/lib/doa/enabled";
@@ -37,6 +38,7 @@ export default function RootLayout({
         <ThemeProvider>
           <SessionProvider>{children}</SessionProvider>
           {doaEnabled() && <Toast />}
+          {doaEnabled() && <GlassLight />}
         </ThemeProvider>
       </body>
     </html>
