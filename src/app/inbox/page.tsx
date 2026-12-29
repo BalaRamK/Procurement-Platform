@@ -103,7 +103,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             return (
               <li key={r.id}>
                 <Link href={href({ id: r.id })} scroll={false} aria-current={on ? "true" : undefined}
-                  className={`block space-y-1 rounded-lg border bg-white px-4 py-3.5 ${on ? "border-[#DCDFE6] lg:border-[#F76641] lg:shadow-[inset_0_0_0_1px_#F76641]" : "border-[#DCDFE6] hover:border-[#8A91A0]"}`}>
+                  className={`q-card block space-y-1 rounded-lg border bg-white px-4 py-3.5 ${on ? "border-[#DCDFE6] lg:border-[#F76641] lg:shadow-[inset_0_0_0_1px_#F76641]" : "border-[#DCDFE6] hover:border-[#8A91A0]"}`}>
                   <span className="flex items-start justify-between gap-3"><span className="text-[14.5px] font-semibold leading-snug">{r.title}</span><span className="shrink-0 font-semibold tabular-nums">{money(r.amount, r.currency)}</span></span>
                   <span className="block truncate text-[13px] text-[#566074]">{r.requesterName} · {words(r.team)}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">

@@ -73,7 +73,7 @@ export async function InboxDetail({ ticket: t, userId, position, buyer, readOnly
         <SplitWarning split={more?.split ?? null} />
         {route.remarks && <p className="rounded-md bg-[#FFEDE6] px-3 py-2.5 text-[13.5px] text-[#8F2A0C]"><span className="font-semibold">Sent back with: </span>{route.remarks}</p>}
         {t.description && <p className="max-w-[75ch] whitespace-pre-line text-[#2B2F3A]">{t.description}</p>}
-        <div className="rounded-lg border border-[#DCDFE6] p-1"><ItemsTable items={extras.items} currency={t.itemCurrency} total={t.itemCurrency === t.currency ? t.amount : null} /></div>
+        <div className="q-card rounded-lg border border-[#DCDFE6] p-1"><ItemsTable items={extras.items} currency={t.itemCurrency} total={t.itemCurrency === t.currency ? t.amount : null} /></div>
 
         {extras.files.length > 0 && (
           <section className="flex flex-wrap gap-2" aria-label="Files">
@@ -89,7 +89,7 @@ export async function InboxDetail({ ticket: t, userId, position, buyer, readOnly
           </section>
         )}
 
-        <details key={t.id} className="rounded-lg bg-[#F7F8FA] px-4 py-3">
+        <details key={t.id} className="q-card rounded-lg bg-[#F7F8FA] px-4 py-3">
           <summary className="cursor-pointer text-[13.5px]">{line ? <span className="font-medium">{line} </span> : null}<span className="q-link">Show route</span></summary>
           <div className="pt-3"><RouteStrip route={route} /></div>
         </details>

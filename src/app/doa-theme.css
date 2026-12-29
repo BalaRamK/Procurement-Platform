@@ -80,55 +80,69 @@ html[data-ui="doa"] .q-option:has(input:checked) { border-color: #050404; backgr
 html[data-ui="doa"] .q-option p + p { margin-top: 2px; color: #566074; font-size: 12.5px; opacity: 1; }
 html[data-ui="doa"] .q-option input { accent-color: #050404; }
 
-/* Light liquid glass, over a soft orange glow: see-through bars and menus, and cards with a glassy edge.
-   Cards stay nearly white so amounts read clearly, and are not blurred (that would trap the fixed bar inside the request form). Browsers without blur, and people who ask for less transparency, keep solid surfaces. */
+/* Clear liquid glass, over a soft orange glow. Fills are thin so the background comes through, and every surface has
+   the same visible edge: a dark hairline outside and a bright one inside. Menus are denser because text passes under them.
+   Cards are not blurred (that would trap the fixed bar inside the request form). Browsers without blur, and people who
+   ask for less transparency, keep solid surfaces. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   @media (prefers-reduced-transparency: no-preference), not (prefers-reduced-transparency) {
-    html[data-ui="doa"] body { background: radial-gradient(60vmax 45vmax at 100% 0, rgba(247, 102, 65, .24), transparent 70%), radial-gradient(55vmax 45vmax at 0 100%, rgba(247, 102, 65, .18), transparent 70%), #EDEEF2; background-attachment: fixed; }
-    html[data-ui="doa"] .card, html[data-ui="doa"] .card-elevated, html[data-ui="doa"] .q-stack { background: rgba(255, 255, 255, .78); border-color: #fff; border-radius: 16px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(5, 4, 4, .07), 0 8px 24px rgba(5, 4, 4, .06); }
-    html[data-ui="doa"] .q-switch { background: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(5, 4, 4, .08); border-radius: 999px; }
+    html[data-ui="doa"] { --q-stroke: rgba(5, 4, 4, .17); --q-rim: inset 0 1.5px 0 #fff, inset 1px 0 0 rgba(255, 255, 255, .8), inset -1px 0 0 rgba(255, 255, 255, .5), inset 0 -1px 0 rgba(255, 255, 255, .7); --q-depth: var(--q-rim), 0 2px 4px rgba(5, 4, 4, .05), 0 14px 32px -10px rgba(5, 4, 4, .2); }
+    html[data-ui="doa"] body { background: radial-gradient(55vmax 42vmax at 100% 0, rgba(247, 102, 65, .34), transparent 70%), radial-gradient(52vmax 44vmax at 0 100%, rgba(247, 102, 65, .28), transparent 70%), radial-gradient(40vmax 34vmax at 38% 42%, rgba(247, 102, 65, .12), transparent 70%), #EDEEF2; background-attachment: fixed; }
+
+    /* surfaces */
+    html[data-ui="doa"] .card, html[data-ui="doa"] .card-elevated, html[data-ui="doa"] .q-stack, html[data-ui="doa"] .q-card { background: linear-gradient(160deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, .26) 55%, rgba(255, 255, 255, .44)); border: 1px solid var(--q-stroke); border-radius: 16px; box-shadow: var(--q-depth); }
+    html[data-ui="doa"] .card .card { box-shadow: var(--q-rim); }
+    html[data-ui="doa"] .q-card[aria-current] { border-color: #F76641; }
+    html[data-ui="doa"] .q-card:not(a[aria-current]):hover { border-color: rgba(5, 4, 4, .32); }
+    html[data-ui="doa"] .q-pane { background: rgba(255, 255, 255, .34); }
+    html[data-ui="doa"] thead th { background: rgba(255, 255, 255, .45); }
+    html[data-ui="doa"] .card-header { background: transparent; }
+
+    /* controls */
+    html[data-ui="doa"] .input-base, html[data-ui="doa"] .input-base:focus { background-color: rgba(255, 255, 255, .6); border-radius: 12px; }
+    html[data-ui="doa"] .q-switch { background: rgba(255, 255, 255, .3); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--q-stroke), inset 0 2px 4px rgba(5, 4, 4, .06); }
     html[data-ui="doa"] .q-switch > * { border-radius: 999px; }
-    html[data-ui="doa"] .q-filter:not([aria-current], [aria-pressed="true"]) { background: rgba(255, 255, 255, .65); }
+    html[data-ui="doa"] .q-switch > [aria-current], html[data-ui="doa"] .q-switch > [aria-pressed="true"], html[data-ui="doa"] .q-switch > [aria-selected="true"] { background: rgba(255, 255, 255, .85); box-shadow: var(--q-rim), 0 0 0 1px var(--q-stroke), 0 3px 8px rgba(5, 4, 4, .14); }
     html[data-ui="doa"] .q-filter, html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-secondary, html[data-ui="doa"] .btn-success, html[data-ui="doa"] .btn-danger { border-radius: 999px; }
+    html[data-ui="doa"] .q-filter:not([aria-current], [aria-pressed="true"]), html[data-ui="doa"] .btn-secondary, html[data-ui="doa"] .btn-danger { background: rgba(255, 255, 255, .42); border-color: var(--q-stroke); box-shadow: var(--q-rim), 0 2px 6px rgba(5, 4, 4, .08); }
+    html[data-ui="doa"] .btn-danger { border-color: rgba(180, 35, 24, .4); }
+    html[data-ui="doa"] .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, .75); }
+    html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-success { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 3px rgba(5, 4, 4, .14), 0 6px 14px -4px rgba(247, 102, 65, .6); }
+
+    /* top bar: the blur sits on a layer behind it, because on the bar itself it would trap the menus' click-away areas */
     html[data-ui="doa"] header.q-dark { background: transparent; }
-    /* the blur sits on a layer behind the bar: on the bar itself it would trap the menus' click-away areas inside it */
-    html[data-ui="doa"] header.q-dark::before { content: ""; position: absolute; inset: 5px 8px; border-radius: 18px; z-index: -1; background: rgba(5, 4, 4, .72); -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .14), 0 6px 20px rgba(5, 4, 4, .16); }
-    html[data-ui="doa"] .q-glass, html[data-ui="doa"] #notification-dropdown, html[data-ui="doa"] #user-menu-dropdown { background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%); }
-    html[data-ui="doa"] .q-glass { border-color: #DCDFE6; border-radius: 16px 16px 0 0; box-shadow: inset 0 1px 0 #fff, 0 -6px 20px rgba(5, 4, 4, .08); }
-    html[data-ui="doa"] .q-glass.card { border-radius: 16px; }
-    html[data-ui="doa"] #notification-dropdown, html[data-ui="doa"] #user-menu-dropdown { border: 1px solid #DCDFE6; border-radius: 16px; box-shadow: inset 0 1px 0 #fff, 0 12px 32px rgba(5, 4, 4, .16); }
-    @media (max-width: 1279px) { html[data-ui="doa"] .q-glass-phone { background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%); border-radius: 16px 16px 0 0; } }
-    html[data-ui="doa"] .q-pane { background: rgba(255, 255, 255, .66); }
-    html[data-ui="doa"] thead th { background: rgba(247, 248, 250, .7); }
-    /* bottom bars float clear of the edges */
-    html[data-ui="doa"] .q-glass:not(.card) { border: 1px solid #fff; border-radius: 20px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(5, 4, 4, .08), 0 10px 28px rgba(5, 4, 4, .14); bottom: 10px; margin-inline: 10px; }
+    html[data-ui="doa"] header.q-dark::before { content: ""; position: absolute; inset: 5px 8px; z-index: -1; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .3); background: linear-gradient(180deg, rgba(5, 4, 4, .66), rgba(5, 4, 4, .58)); -webkit-backdrop-filter: blur(8px) saturate(180%); backdrop-filter: blur(8px) saturate(180%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .34), 0 14px 30px -10px rgba(5, 4, 4, .4); }
+    html[data-ui="doa"] header.q-dark input[type="search"] { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .34); border-radius: 999px; }
+    html[data-ui="doa"] header.q-dark input[type="search"]::placeholder { color: #fff; }
+    html[data-ui="doa"] header.q-dark kbd { color: #fff; border-color: rgba(255, 255, 255, .34); }
+    html[data-ui="doa"] header.q-dark a[href$="/requests/new"], html[data-ui="doa"] header.q-dark button { border-radius: 999px; }
+    html[data-ui="doa"] header.q-dark nav > a { color: #fff; }
+
+    /* bottom bars and menus */
+    html[data-ui="doa"] .q-glass, html[data-ui="doa"] .q-glass-dark, html[data-ui="doa"] #notification-dropdown, html[data-ui="doa"] #user-menu-dropdown { -webkit-backdrop-filter: blur(8px) saturate(180%); backdrop-filter: blur(8px) saturate(180%); }
+    html[data-ui="doa"] .q-glass { background: rgba(255, 255, 255, .42); }
+    html[data-ui="doa"] .q-glass:not(.card) { border: 1px solid var(--q-stroke); border-radius: 20px; box-shadow: var(--q-depth); bottom: 10px; margin-inline: 10px; }
     html[data-ui="doa"] nav.q-glass { margin-inline: -8px; margin-bottom: -12px; padding: 4px; border-radius: 999px; }
     html[data-ui="doa"] nav.q-glass > a { min-height: 44px; border-radius: 999px; box-shadow: none; }
-    html[data-ui="doa"] nav.q-glass > a[aria-current] { background: #fff; box-shadow: 0 0 0 1px rgba(247, 102, 65, .55), 0 2px 8px rgba(5, 4, 4, .1); }
-    @media (max-width: 1279px) { html[data-ui="doa"] .q-glass-phone { left: 10px; right: 10px; bottom: 10px; border: 1px solid #fff; border-radius: 20px; box-shadow: 0 0 0 1px rgba(5, 4, 4, .08), 0 10px 28px rgba(5, 4, 4, .14); } }
+    html[data-ui="doa"] nav.q-glass > a[aria-current] { background: rgba(255, 255, 255, .8); box-shadow: 0 0 0 1px rgba(247, 102, 65, .65), 0 2px 8px rgba(5, 4, 4, .1); }
+    html[data-ui="doa"] #notification-dropdown, html[data-ui="doa"] #user-menu-dropdown, html[data-ui="doa"] details > div.absolute { background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%); border: 1px solid var(--q-stroke); border-radius: 16px; box-shadow: var(--q-depth); }
+    html[data-ui="doa"] .q-glass-dark { background: rgba(5, 4, 4, .66); border: 1px solid rgba(255, 255, 255, .3); border-radius: 16px; }
+    @media (max-width: 1279px) { html[data-ui="doa"] .q-glass-phone { left: 10px; right: 10px; bottom: 10px; background: rgba(255, 255, 255, .42); -webkit-backdrop-filter: blur(8px) saturate(180%); backdrop-filter: blur(8px) saturate(180%); border: 1px solid var(--q-stroke); border-radius: 20px; box-shadow: var(--q-depth); } }
+
     @media (min-width: 1024px) {
       html[data-ui="doa"] header.q-dark nav[aria-label="Main navigation"] { gap: 4px; }
       html[data-ui="doa"] header.q-dark nav[aria-label="Main navigation"] > a { align-self: center; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; }
-      html[data-ui="doa"] header.q-dark nav[aria-label="Main navigation"] > a[aria-current] { background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -2px 0 #F76641; }
+      html[data-ui="doa"] header.q-dark nav[aria-label="Main navigation"] > a[aria-current] { background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .34), inset 0 -2px 0 #F76641; }
     }
     @media (prefers-reduced-motion: no-preference) {
-      html[data-ui="doa"] a.card { transition: transform .15s, box-shadow .15s; }
+      html[data-ui="doa"] a.card { transition: transform .15s; }
       html[data-ui="doa"] a.card:hover { transform: translateY(-2px); }
     }
-    /* depth: a lit top edge, a shaded lower edge, and a close shadow under a wide soft one */
-    html[data-ui="doa"] { --q-depth: inset 0 1.5px 0 #fff, inset 1px 0 0 rgba(255, 255, 255, .7), inset 0 -1.5px 0 rgba(5, 4, 4, .07), 0 0 0 1px rgba(5, 4, 4, .07), 0 2px 4px rgba(5, 4, 4, .06), 0 16px 36px -8px rgba(5, 4, 4, .18); }
-    html[data-ui="doa"] .card, html[data-ui="doa"] .card-elevated, html[data-ui="doa"] .q-stack { background: linear-gradient(165deg, rgba(255, 255, 255, .94), rgba(255, 255, 255, .72)); box-shadow: var(--q-depth); }
-    html[data-ui="doa"] .card .card { box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(5, 4, 4, .08), 0 2px 8px rgba(5, 4, 4, .06); }
-    html[data-ui="doa"] a.card:hover { box-shadow: var(--q-depth), 0 22px 40px -12px rgba(5, 4, 4, .22); }
-    html[data-ui="doa"] .q-glass:not(.card), html[data-ui="doa"] #notification-dropdown, html[data-ui="doa"] #user-menu-dropdown { box-shadow: var(--q-depth), 0 24px 48px -12px rgba(5, 4, 4, .28); }
-    html[data-ui="doa"] header.q-dark::before { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -1.5px 0 rgba(0, 0, 0, .5), 0 2px 4px rgba(5, 4, 4, .18), 0 14px 30px -8px rgba(5, 4, 4, .38); }
-    html[data-ui="doa"] .btn-secondary, html[data-ui="doa"] .q-filter:not([aria-current], [aria-pressed="true"]) { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(5, 4, 4, .06), 0 2px 6px rgba(5, 4, 4, .1); }
-    html[data-ui="doa"] .btn-primary, html[data-ui="doa"] .btn-success { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 3px rgba(5, 4, 4, .14), 0 6px 14px -4px rgba(247, 102, 65, .6); }
-    html[data-ui="doa"] .q-switch { box-shadow: inset 0 2px 4px rgba(5, 4, 4, .1), 0 1px 0 #fff; }
-    html[data-ui="doa"] .q-switch > [aria-current], html[data-ui="doa"] .q-switch > [aria-pressed="true"], html[data-ui="doa"] .q-switch > [aria-selected="true"] { box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(5, 4, 4, .16); }
-    /* room for the tiles' shadows inside the sideways-scrolling row */
-    html[data-ui="doa"] nav.q-row { padding: 2px 8px 30px; margin-inline: -8px; margin-bottom: -28px; }
-    html[data-ui="doa"] .q-glass-dark { background: rgba(5, 4, 4, .8); -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%); border-radius: 16px; }
+    html[data-ui="doa"] nav[aria-label="Admin"] > a { border-radius: 999px; }
+    html[data-ui="doa"] nav[aria-label="Admin"] > a[aria-current] { background: rgba(255, 255, 255, .6); box-shadow: var(--q-rim), 0 0 0 1px var(--q-stroke), 0 3px 8px rgba(5, 4, 4, .1); }
+    html[data-ui="doa"] main select:not(.input-base) { border-radius: 999px; }
+    /* room for the summary tiles' shadows inside their sideways-scrolling row */
+    html[data-ui="doa"] nav.q-row[aria-label="Show"] { padding: 2px 8px 30px; margin-inline: -8px; margin-bottom: -28px; }
   }
 }
 

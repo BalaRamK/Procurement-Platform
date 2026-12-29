@@ -52,7 +52,7 @@ function Waiting({ t }: { t: TicketRow }) {
 
 function Card({ t }: { t: TicketRow }) {
   return (
-    <Link href={`/requests/${t.id}`} className="flex flex-col gap-2 rounded-lg border border-[#DCDFE6] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,.04)] hover:border-[#8A91A0]">
+    <Link href={`/requests/${t.id}`} className="q-card flex flex-col gap-2 rounded-lg border border-[#DCDFE6] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,.04)] hover:border-[#8A91A0]">
       <span className="flex items-start justify-between gap-2"><span className="text-sm font-semibold leading-snug">{t.title}</span>{t.status === "RETURNED_FOR_DETAILS" && <StatusBadge status={t.status} />}</span>
       <span className="flex items-baseline justify-between gap-2"><span className="min-w-0 truncate text-[12.5px] text-[#566074]">{t.requesterName}</span><span className="shrink-0 text-[13.5px] font-semibold tabular-nums">{money(t.amount, t.currency)}</span></span>
       {waitingOn(t) && <span className={`text-[12.5px] ${late(t) ? "font-semibold text-[#B42318]" : "text-[#566074]"}`}>{waitingOn(t)} · {t.days < 1 ? "today" : `${t.days}d`}</span>}
