@@ -43,7 +43,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={doa ? "relative flex h-9 w-9 items-center justify-center rounded-md text-[#C9CED8] hover:bg-[#14161B] hover:text-white" : "relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/30 text-slate-600 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"}
+        className={doa ? "relative flex h-9 w-9 items-center justify-center rounded-full text-[#2B2F3A] hover:bg-[#ECEEF2]" : "relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/30 text-slate-600 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"}
         aria-label="Notifications"
         aria-expanded={open}
         aria-controls="notification-dropdown"
@@ -66,11 +66,11 @@ export function NotificationBell() {
             </div>
             <div className="max-h-80 overflow-y-auto">
               {loading ? (
-                <p className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Loading…</p>
+                <p className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-500">Loading…</p>
               ) : list.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300">You&apos;re all caught up!</p>
-                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">No new notifications.</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-500">No new notifications.</p>
                 </div>
               ) : (
                 list.map((n) => (
@@ -84,11 +84,11 @@ export function NotificationBell() {
                       {TYPE_LABELS[n.type] ?? n.type}
                     </p>
                     {n.ticket && (
-                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-500">
                         {n.ticket.requestId ? `${n.ticket.requestId} · ` : ""}{n.ticket.title}
                       </p>
                     )}
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-500">
                       {new Date(n.sentAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
                     </p>
                   </Link>

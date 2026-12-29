@@ -101,14 +101,14 @@ export async function RequestsView({ viewer, params }: { viewer: Viewer; params:
       </div>
 
       {view === "list" && (
-        <nav aria-label="Show" className="q-row flex gap-2.5 overflow-x-auto">
+        <nav aria-label="Show" className="q-row flex gap-2.5 overflow-x-auto max-md:flex-wrap max-md:gap-2">
           {TILES.map(([key, label, match]) => {
             const n = rows.filter(match).length;
             const on = key === state;
             return (
               <Link key={key} href={href({ state: on ? "all" : key === "open" && !p.q ? undefined : key, n: undefined })} aria-current={on ? "true" : undefined}
-                className={`card min-w-[132px] flex-1 px-4 py-3 ${on ? "!border-[#050404] shadow-[inset_0_0_0_1px_#050404]" : "hover:!border-[#8A91A0]"}`}>
-                <span className={`q-figure block text-[24px] ${key === "late" && n > 0 ? "!text-[#B42318]" : ""}`}>{n}</span>
+                className={`card min-w-[132px] flex-1 px-4 py-3 max-md:flex max-md:min-w-0 max-md:flex-none max-md:items-center max-md:gap-2 max-md:px-3 max-md:py-1.5 ${on ? "!border-[#050404] shadow-[inset_0_0_0_1px_#050404]" : "hover:!border-[#8A91A0]"}`}>
+                <span className={`q-figure block text-[24px] max-md:text-[15px] ${key === "late" && n > 0 ? "!text-[#B42318]" : ""}`}>{n}</span>
                 <span className="block text-[12.5px] text-[#566074]">{label}</span>
               </Link>
             );

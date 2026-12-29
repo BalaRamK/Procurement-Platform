@@ -12,7 +12,7 @@ import { TopBarUserEnhanced } from "./TopBarUserEnhanced";
 
 type Props = { userEmail?: string | null; userRoles?: string[] | null; currentUserId?: string | null; canViewProductionStatus?: boolean; canViewInsights?: boolean };
 
-/** The DoA version's navigation: one black bar on every page, in place of the sidebar. */
+/** The DoA version's navigation: one white glass bar on every page, in place of the sidebar. */
 export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionStatus, canViewInsights }: Props) {
   const pathname = usePathname();
   const router = useRouter();
@@ -69,18 +69,18 @@ export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionS
   const badge = count > 0 && <span className="rounded bg-[#F76641] px-1.5 text-[12px] font-semibold leading-[18px] text-[#050404]" aria-label={`${count} waiting for you`}>{count}</span>;
 
   return (
-    <header className="q-dark sticky top-0 z-30 bg-[#050404] text-white">
+    <header className="q-bar sticky top-0 z-30 border-b border-[#DCDFE6] bg-white text-[#050404]">
       <div className="flex h-14 items-center gap-3 px-4 lg:gap-6 lg:px-6">
         <Link href="/inbox" aria-label="QNu Procurement, go to the inbox" className="flex shrink-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={withBase("/brand/qnu-mark-on-dark.png")} alt="" width={546} height={128} className="h-[18px] w-auto self-center" />
-          <span aria-hidden="true" className="hidden font-mono text-[10.5px] tracking-[.16em] text-[#8A91A0] sm:inline lg:hidden xl:inline">PROCUREMENT</span>
+          <img src={withBase("/brand/qnu-mark.png")} alt="" width={546} height={128} className="h-[18px] w-auto self-center" />
+          <span aria-hidden="true" className="hidden font-mono text-[10.5px] tracking-[.16em] text-[#566074] sm:inline lg:hidden xl:inline">PROCUREMENT</span>
         </Link>
 
         <nav aria-label="Main navigation" className="hidden h-full items-stretch gap-[22px] lg:flex">
           {shown.map(([href, text]) => (
             <Link key={href} href={href} aria-current={isHere(href) ? "page" : undefined}
-              className={`flex items-center gap-2 border-b-2 pt-0.5 text-sm font-medium ${isHere(href) ? "border-[#F76641] text-white" : "border-transparent text-[#C9CED8] hover:text-white"}`}>
+              className={`flex items-center gap-2 border-b-2 pt-0.5 text-sm font-medium ${isHere(href) ? "border-[#F76641] text-[#050404]" : "border-transparent text-[#3F4554] hover:text-[#050404]"}`}>
               {text}{href === "/inbox" && badge}
             </Link>
           ))}
@@ -88,9 +88,9 @@ export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionS
 
         <div className="ml-auto flex min-w-0 items-center gap-2 lg:gap-3">
           <form role="search" onSubmit={search} className="relative hidden w-[280px] min-w-[130px] shrink md:block">
-            <span className="absolute left-3 top-[10px] text-[#8A91A0]"><Icon name="search" /></span>
-            <input ref={searchRef} name="q" type="search" aria-label="Search requests, items and suppliers" placeholder="Search requests and items" className="h-9 w-full rounded-md border border-[#2A2D35] bg-[#14161B] pl-9 pr-3 text-[13px] text-white placeholder:text-[#8A91A0] xl:pr-14" />
-            <kbd className="pointer-events-none absolute right-2 top-2 hidden rounded border border-[#2A2D35] px-1.5 font-mono text-[10.5px] leading-[18px] text-[#8A91A0] xl:block">Ctrl K</kbd>
+            <span className="absolute left-3 top-[10px] text-[#566074]"><Icon name="search" /></span>
+            <input ref={searchRef} name="q" type="search" aria-label="Search requests, items and suppliers" placeholder="Search requests and items" className="h-9 w-full rounded-md border border-[#C3C8D2] bg-white pl-9 pr-3 text-[13px] text-[#050404] placeholder:text-[#566074] xl:pr-14" />
+            <kbd className="pointer-events-none absolute right-2 top-2 hidden rounded border border-[#C3C8D2] px-1.5 font-mono text-[10.5px] leading-[18px] text-[#566074] xl:block">Ctrl K</kbd>
           </form>
           {canRaise && (
             <Link href="/requests/new" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#F76641] px-3 text-[13.5px] font-medium text-[#050404] hover:bg-[#E9552F]">
@@ -99,7 +99,7 @@ export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionS
           )}
           <NotificationBell />
           <TopBarUserEnhanced userEmail={userEmail} userRoles={userRoles} currentUserId={currentUserId} activeRole={session?.user?.activeRole} />
-          <button type="button" aria-label="Menu" aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen(!open)} className="relative flex h-9 w-9 items-center justify-center rounded-md border border-[#2A2D35] text-[#C9CED8] lg:hidden">
+          <button type="button" aria-label="Menu" aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen(!open)} className="relative flex h-9 w-9 items-center justify-center rounded-md border border-[#C3C8D2] text-[#2B2F3A] lg:hidden">
             <Icon name={open ? "close" : "menu"} />
             {!open && count > 0 && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#F76641]" />}
           </button>
@@ -107,13 +107,13 @@ export function TopNav({ userEmail, userRoles, currentUserId, canViewProductionS
       </div>
 
       {open && (
-        <div id="phone-menu" className="border-t border-[#2A2D35] px-4 pb-4 pt-3 lg:hidden">
+        <div id="phone-menu" className="border-t border-[#DCDFE6] px-4 pb-4 pt-3 lg:hidden">
           <form role="search" onSubmit={search}>
-            <input ref={menuSearchRef} name="q" type="search" aria-label="Search requests, items and suppliers" placeholder="Search requests and items" className="h-11 w-full rounded-md border border-[#2A2D35] bg-[#14161B] px-3 text-white placeholder:text-[#8A91A0]" />
+            <input ref={menuSearchRef} name="q" type="search" aria-label="Search requests, items and suppliers" placeholder="Search requests and items" className="h-11 w-full rounded-md border border-[#C3C8D2] bg-white px-3 text-[#050404] placeholder:text-[#566074]" />
           </form>
           <nav aria-label="Main navigation" className="mt-2 grid">
             {shown.map(([href, text]) => (
-              <Link key={href} href={href} aria-current={isHere(href) ? "page" : undefined} className={`flex h-11 items-center gap-2 border-l-2 px-3 font-medium ${isHere(href) ? "border-[#F76641] text-white" : "border-transparent text-[#C9CED8]"}`}>
+              <Link key={href} href={href} aria-current={isHere(href) ? "page" : undefined} className={`flex h-11 items-center gap-2 border-l-2 px-3 font-medium ${isHere(href) ? "border-[#F76641] text-[#050404]" : "border-transparent text-[#3F4554]"}`}>
                 {text}{href === "/inbox" && badge}
               </Link>
             ))}

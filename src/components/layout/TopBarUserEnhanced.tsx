@@ -107,7 +107,7 @@ export function TopBarUserEnhanced({ userEmail, userRoles, currentUserId, active
         <button
           type="button"
           onClick={() => setOpen((state) => !state)}
-          className={doa ? "flex h-9 w-9 items-center justify-center rounded-md bg-[#2A2D35] text-xs font-semibold text-white hover:bg-[#3A3E48]" : "flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-200/80 bg-white text-sm font-semibold text-slate-700 shadow-sm transition hover:border-primary-300 hover:bg-slate-50 dark:border-slate-600/60 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-primary-500 dark:hover:bg-slate-700/80"}
+          className={doa ? "flex h-9 w-9 items-center justify-center rounded-full bg-[#050404] text-xs font-semibold text-white hover:bg-[#2A2D35]" : "flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-200/80 bg-white text-sm font-semibold text-slate-700 shadow-sm transition hover:border-primary-300 hover:bg-slate-50 dark:border-slate-600/60 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-primary-500 dark:hover:bg-slate-700/80"}
           aria-label="User menu"
           aria-expanded={open}
           aria-controls="user-menu-dropdown"

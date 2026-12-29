@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { doaEnabled } from "@/lib/doa/enabled";
-import { inboxCounts, listTickets, viewSql, type InboxView, type ListFilter, type TicketRow, type Viewer } from "@/lib/doa/views";
+import { inboxCounts, listTickets, viewSql, visibleSql, waitingOn, type InboxView, type ListFilter, type TicketRow, type Viewer } from "@/lib/doa/views";
 import { OVERDUE_DAYS, isWaiting, money, words } from "@/components/doa/ui";
 import { PhoneTabs } from "@/components/doa/PhoneTabs";
 import { InboxDetail } from "@/components/inbox/InboxDetail";
@@ -49,6 +49,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // one extra row shows whether there is more to see
   const found = await listTickets(viewer, viewSql(view, viewer), filter?.[2], view === "all" || view === "drafts" ? "t.updated_at DESC" : "since", limit + 1);
   const rows = found.slice(0, limit);
+  // an empty "For you" shows where the person's own requests have got to
+  const mine = view === "todo" && !filter && rows.length === 0 ? await listTickets(viewer, visibleSql(viewer), { mine: true }, "t.updated_at DESC", 5) : [];
   const more = found.length > limit;
   // a request just decided on leaves the list, and the next one opens in its place
   const at = Math.max(0, rows.findIndex((r) => r.id === params.id));
@@ -95,6 +97,21 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <li className="card space-y-2 p-5 text-[#566074]">
               <p>{filter ? "Nothing matches this filter." : empty}</p>
               {!filter && view !== "all" && <p><Link className="q-link" href="/dashboard?view=list">See all requests</Link>{canRaise && <> or <Link className="q-link" href="/requests/new">raise a new one</Link></>}.</p>}
+            </li>
+          )}
+          {mine.length > 0 && (
+            <li>
+              <h2 className="mb-2 mt-2 !font-sans !text-[13px] !font-semibold !tracking-normal">Your recent requests</h2>
+              <ul className="space-y-2">
+                {mine.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/requests/${r.id}`} className="q-card block space-y-1 rounded-lg border border-[#DCDFE6] bg-white px-4 py-3">
+                      <span className="flex items-start justify-between gap-3"><span className="text-[14px] font-semibold leading-snug">{r.title}</span><span className="shrink-0 tabular-nums">{money(r.amount, r.currency)}</span></span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[#566074]"><StatusBadge status={r.status} />{waitingOn(r) && <span>With {waitingOn(r)}</span>}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </li>
           )}
           {rows.map((r) => {
